@@ -33,3 +33,7 @@ Two phone browsers join different teams. TV displays the same question. Host ope
 ## Starter verification
 
 The starter source is prepared as a handoff scaffold. Dependency installation and a complete build could not be run in the artifact environment (package registry timed out). After extracting, run `npm install && npm run build` locally and have the agents resolve any compatibility issues before starting live integration.
+
+## Engine implementation
+
+The `feat/game-engine` branch adds Firebase auth, persisted session/question progression, first-commit buzzer transactions, private authoring/import, idempotent scoring/undo and deny-by-default rules. UI remains the mock shell until integrated. See [engine API handoff](src/game/README.md) and [Firebase setup](docs/FIREBASE_SETUP.md). Run `npm run build` and `npm run test:emulator` after installing dependencies. No production Firebase deployment or two-phone UI verification is implied.
