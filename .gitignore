@@ -8,3 +8,5 @@ firebase-debug.log
 
 database-debug.log
 *.tsbuildinfo
+
+.firebase/
