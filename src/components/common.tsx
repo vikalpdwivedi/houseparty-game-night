@@ -1,15 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import type { HostPersona, TeamId } from '../shared/types';
 import type { Conn, UiSession } from './liveSession';
 
-export function HostPortrait({ host, size = 'md', label = true }: { host?: HostPersona; size?: 'sm' | 'md' | 'lg'; label?: boolean }) {
+export function HostPortrait({ host, size = 'md', label = true, featured = false }: { host?: HostPersona; size?: 'sm' | 'md' | 'lg'; label?: boolean; featured?: boolean }) {
   if (!host) return null;
   return (
-    <figure className={`portrait ${size}`}>
+    <figure className={`portrait ${size} ${featured ? 'featured' : ''}`}>
       <img src={host.imagePath} alt={host.displayName} />
+      {featured && <span className="host-badge">HOST</span>}
       {label && <figcaption>{host.displayName}</figcaption>}
     </figure>
   );
+}
+
+/** Team member pill: round initial avatar + name. Deliberately unlike the framed host caricatures. */
+export function PlayerChip({ name, teamId }: { name: string; teamId: TeamId }) {
+  return <li className={`player-chip team-${teamId} pop`}><span className="avatar" aria-hidden>{(name.trim()[0] ?? '?').toUpperCase()}</span><span className="pname">{name}</span></li>;
 }
 
 export function ScoreBar({ s, highlight }: { s: UiSession; highlight?: TeamId | null }) {
@@ -27,12 +34,22 @@ export function ScoreBar({ s, highlight }: { s: UiSession; highlight?: TeamId | 
 
 export function joinUrl(sessionId: string) { return `${location.origin}/join/${sessionId}`; }
 
-/** Local QR generation skipped (no dependency): big join URL + code fallback. */
+/** QR generated locally (no network call) from the current session's join URL. */
 export function JoinPanel({ sessionId }: { sessionId: string }) {
+  const url = joinUrl(sessionId);
+  const [qr, setQr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 2, width: 640, color: { dark: '#0d1020', light: '#ffffff' } })
+      .then(d => { if (live) setQr(d); }).catch(() => { if (live) setQr(null); });
+    return () => { live = false; };
+  }, [url]);
   return (
     <div className="join-panel">
-      <div className="qr-box" aria-label="QR placeholder">QR<br /><small>coming soon</small></div>
-      <div><div className="eyebrow">JOIN ON YOUR PHONE</div><div className="join-url">{joinUrl(sessionId)}</div><div className="join-code">Code: {sessionId}</div></div>
+      <div className="qr-box">{qr ? <img src={qr} alt={`QR code to join: ${url}`} /> : <span>QR…</span>}</div>
+      <div className="eyebrow">SCAN TO JOIN</div>
+      <div className="join-code">{sessionId}</div>
+      <div className="join-url">{url.replace(/^https?:\/\//, '')}</div>
     </div>
   );
 }

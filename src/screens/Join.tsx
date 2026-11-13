@@ -74,7 +74,7 @@ export default function Join() {
         <span className={`team-tag team-${team}`}>{s.match.teams[team].name} · {player.displayName}</span>
       </div>
       {q ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
-      <button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button>
+      <div className="buzzer-wrap"><button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button></div>
       {msg && <p className="err">{msg}</p>}
       <div className="phone-score">{s.match.teams.A.name} <b>{s.match.teams.A.score}</b> · <b>{s.match.teams.B.score}</b> {s.match.teams.B.name}</div>
     </main>
