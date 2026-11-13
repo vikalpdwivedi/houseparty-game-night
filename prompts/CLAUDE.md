@@ -1,3 +1,15 @@
+# Claude Code launch settings
+
+**Initial model:** Claude Sonnet 5.5 (`claude-sonnet-5-5`) — **Low effort**, selected in Claude Code before running this prompt. If a specific multistep UI integration task is failing or being skipped, temporarily increase to Medium.
+
+**For small later changes:** Claude Haiku 5.5 (`claude-haiku-5-5`) — **Medium effort** for CSS, spacing, small components and copy; Low for very simple edits. Avoid a long whole-app autonomous run on Haiku Low.
+
+**To select in Claude Code:** `/model sonnet` then `/effort low` (or launch with `claude --model sonnet --effort low`). To switch for a small follow-up: `/model haiku` and `/effort medium`. Check `/model` to confirm what your provider offers. The text of the prompt does not automatically select a model.
+
+**Usage policy:** No Opus, Fable, Ultracode, ultrathink or parallel subagents. Work incrementally, run targeted build checks and avoid unnecessary redesigns or large refactors.
+
+---
+
 You are Claude Code implementing the **frontend/UI half** of House Party Game Night. Deadline tomorrow: prioritize a delightful, WORKING game experience. Read `docs/ARCHITECTURE.md`, `src/shared/types.ts`, `src/shared/gameRegistry.ts`, and `README.md` FIRST.
 
 Use **Sonnet default/Low effort**, do not spawn subagents. Work in `feat/game-ui` branch or dedicated worktree. Scope ownership: `src/App.tsx`, `src/screens/**`, `src/components/**`, and `src/styles.css` (or styles alongside components). Don't modify Firebase services, DB rules, score algorithms, or shared types; use a mock adapter initially and later consume Codex service exports.
