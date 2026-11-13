@@ -33,7 +33,7 @@ export function JeopardyBoard({ s, onPick }: { s: UiSession; onPick?: (tileId: s
   const { categories, points, tiles } = s.board;
   if (!tiles.length) return <div className="waiting"><h2>Board not published yet</h2></div>;
   return (
-    <div className="jboard" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
+    <div className="jboard" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)`, gridTemplateRows: `auto repeat(${points.length}, 1fr)` }}>
       {categories.map(c => <div key={'h' + c} className="jhead">{c}</div>)}
       {points.map(p => categories.map(c => {
         const tile = tiles.find(t => t.category === c && t.points === p);

@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom';
-import { ConnBadge, Confetti, Gate, HostPortrait, JoinPanel, ScoreBar } from '../components/common';
+import { ConnBadge, Confetti, Gate, HostPortrait, JoinPanel, PlayerChip, ScoreBar } from '../components/common';
 import { GAME_RENDERERS } from '../components/games';
 import { useLiveSession, type UiSession } from '../components/liveSession';
 import { GAME_REGISTRY } from '../shared/gameRegistry';
@@ -18,18 +18,28 @@ function Welcome({ s }: { s: UiSession }) {
 
 function Lobby({ s, sessionId }: { s: UiSession; sessionId: string }) {
   const players = Object.values(s.match.players);
+  const assigned = (['A', 'B'] as TeamId[]).some(id => s.match.teams[id].hostPersonaIds.length);
   return (
-    <section className="scene">
-      <h1>Lobby</h1>
-      <JoinPanel sessionId={sessionId} />
-      <div className="teams-grid">
-        {(['A', 'B'] as TeamId[]).map(id => (
-          <div key={id} className={`team-card team-${id}`}>
-            <h2>{s.match.teams[id].name}</h2>
-            <ul>{players.filter(p => p.teamId === id).map(p => <li key={p.uid} className="pop">{p.displayName}</li>)}</ul>
-            {!players.some(p => p.teamId === id) && <small>Waiting for players…</small>}
+    <section className="scene lobby">
+      <div className="lobby-head"><div className="eyebrow">HOUSE PARTY GAME NIGHT</div><h1>Lobby <small className="count">{players.length} joined</small></h1></div>
+      <div className="lobby-main">
+        <JoinPanel sessionId={sessionId} />
+        <div className="lobby-right">
+          {!assigned && <div className="host-strip"><span className="strip-label">Tonight's hosts</span>{s.hosts.map(h => <HostPortrait key={h.id} host={h} size="sm" featured />)}</div>}
+          <div className="teams-grid">
+            {(['A', 'B'] as TeamId[]).map(id => {
+              const mine = players.filter(p => p.teamId === id), t = s.match.teams[id];
+              return (
+                <div key={id} className={`team-card team-${id}`}>
+                  <h2>{t.name}<span className="count">{mine.length}</span></h2>
+                  {assigned && <div className="host-strip">{t.hostPersonaIds.map(hid => <HostPortrait key={hid} size="sm" featured host={s.hosts.find(h => h.id === hid)} />)}</div>}
+                  <ul className="chips">{mine.map(p => <PlayerChip key={p.uid} name={p.displayName} teamId={id} />)}</ul>
+                  {!mine.length && <small>Waiting for players…</small>}
+                </div>
+              );
+            })}
           </div>
-        ))}
+        </div>
       </div>
     </section>
   );
@@ -43,8 +53,8 @@ function TeamReveal({ s }: { s: UiSession }) {
         {(['A', 'B'] as TeamId[]).map((id, n) => (
           <div key={id} className={`team-card team-${id} reveal`} style={{ animationDelay: `${n * 0.8}s` }}>
             <h2>{s.match.teams[id].name}</h2>
-            <div className="characters">{s.match.teams[id].hostPersonaIds.map(hid => <HostPortrait key={hid} size="sm" host={s.hosts.find(h => h.id === hid)} />)}</div>
-            <ul>{s.match.teams[id].memberIds.map(m => <li key={m}>{s.match.players[m]?.displayName}</li>)}</ul>
+            <div className="host-strip">{s.match.teams[id].hostPersonaIds.map(hid => <HostPortrait key={hid} size="sm" featured host={s.hosts.find(h => h.id === hid)} />)}</div>
+            <ul className="chips">{s.match.teams[id].memberIds.map(m => s.match.players[m] && <PlayerChip key={m} name={s.match.players[m].displayName} teamId={id} />)}</ul>
           </div>
         ))}
       </div>
@@ -69,13 +79,13 @@ function Game({ s }: { s: UiSession }) {
   const mod = r ? GAME_RENDERERS[r.gameType] : undefined;
   const winner = s.buzz.winner, winTeam = winner ? m.teams[winner.teamId] : null;
   const winPlayer = winner ? m.players[winner.playerUid] : null;
-  if (!q) return <section className="scene center"><div className="eyebrow">{r?.title}</div>{mod?.idle(s)}</section>;
+  if (!q) return <section className="scene board-scene"><div className="eyebrow">{r?.title}</div>{mod?.idle(s)}</section>;
   const canBuzz = r ? GAME_REGISTRY[r.gameType]?.canBuzz : false;
   return (
     <section className="scene question">
       <div className="q-head"><span className="chip">{q.category ?? r?.title}</span><span className="chip gold">{q.basePoints} pts</span>
         {canBuzz && <span className={`chip buzz-state ${s.buzz.open ? 'open' : 'closed'}`}>{winner ? 'LOCKED' : s.buzz.open ? 'BUZZERS OPEN' : 'BUZZERS CLOSED'}</span>}</div>
-      <div className="q-body">{mod?.media(s)}<h1 className="prompt">{q.prompt}</h1></div>
+      <div className="q-body">{mod?.media(s)}<h1 className={`prompt ${q.prompt.length > 110 ? 'xl' : q.prompt.length > 55 ? 'long' : ''}`}>{q.prompt}</h1></div>
       {m.revealedAnswer && <div className="answer-banner pop">{m.revealedAnswer}</div>}
       {winTeam && <div className={`winner-banner team-${winner!.teamId}`}><span>🔔 {winTeam.name}</span><small>{winPlayer?.displayName} buzzed first</small></div>}
     </section>
