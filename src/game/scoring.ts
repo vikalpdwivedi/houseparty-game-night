@@ -16,6 +16,8 @@ export function applyScore(record: SessionRecord, action: ScoreAction, hostUid: 
     const original = s.scoreEvents[key(action.reversesEventId ?? '')];
     c.undone ??= {};
     if (!original || original.reason === 'undo' || c.undone[original.id] || original.teamId !== action.teamId) throw new Error('Cannot undo event');
+    event.roundId = original.roundId;
+    if (original.questionInstanceId) event.questionInstanceId = original.questionInstanceId;
     c.undone[original.id] = true; event.delta = -original.delta; event.reversesEventId = original.id;
   } else {
     const q = s.publicQuestion, instance = s.currentQuestionInstanceId;

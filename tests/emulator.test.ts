@@ -50,3 +50,40 @@ test('emulator: roster ownership, round checks, second team after reset, closed 
  await set(ref(host,'sessions/room/state/phase'),'buzzing');await set(ref(host,'sessions/room/state/currentRoundId'),'other');await assertFails(buzz(bob,'bob','B','q3'));
  await assertFails(set(ref(alice,'sessions/new/state/players/alice'),roster('alice','A')));
 });
+
+test('emulator: multi-round score/card/undo ledger survives fresh clients and transaction retries', {skip:!enabled}, async()=>{
+ const { applyStartRound, applyDeclareComeback, applyShowQuestion, commitSessionChange } = await import('../src/game/session');
+ const { normalize } = await import('../src/game/model');
+ const r=fixture(); delete r.buzzers;
+ r.state.roundOrder=['trivia','jeopardy'];
+ r.state.rounds={trivia:{id:'trivia',gameType:'trivia',title:'Dummy trivia',order:0,config:{}},jeopardy:{id:'jeopardy',gameType:'jeopardy',title:'Dummy board',order:1,config:{}}};
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await set(ref(ctx.database(),'hostAllowlist/host'),true);
+  await set(ref(ctx.database(),'sessions/mechanics'),r);
+ });
+ const host=env.authenticatedContext('host').database();
+ await get(ref(host,'sessions/mechanics'));
+ const change=(fn:(r:ReturnType<typeof fixture>)=>void)=>commitSessionChange(ref(host,'sessions/mechanics'),fn);
+ await change(r=>{
+  applyStartRound(r,'trivia');
+  applyShowQuestion(r,{id:'dummy-trivia',roundId:'trivia',basePoints:100,prompt:'Dummy',answer:'Dummy'},'dummy-first');
+  r.state.phase='buzzing';applyScore(r,{id:'trivia-score',teamId:'A',reason:'correct',manualAward:true},'host',1);
+ });
+ await change(r=>{
+  applyStartRound(r,'jeopardy');applyDeclareComeback(r,'A');
+  applyShowQuestion(r,{id:'dummy-j400',roundId:'jeopardy',category:'Dummy',basePoints:400,prompt:'Dummy',answer:'Dummy'},'dummy-card');
+  r.state.phase='buzzing';applyScore(r,{id:'card-score',teamId:'A',reason:'correct',manualAward:true},'host',2);
+ });
+ await change(r=>{applyScore(r,{id:'card-score',teamId:'A',reason:'correct'},'host',3);applyStartRound(r,'trivia');});
+ const undo={id:'card-undo',teamId:'A' as const,reason:'undo' as const,reversesEventId:'card-score'};
+ await change(r=>applyScore(r,undo,'host',4));await change(r=>applyScore(r,undo,'host',5));
+ const fresh=env.unauthenticatedContext().database();
+ const recovered=normalize((await get(ref(fresh,'sessions/mechanics'))).val());
+ assert.equal(recovered.state.teams.A.score,100);assert.equal(recovered.state.comebackUsed.A,true);
+ assert.equal(recovered.state.completedQuestionIds['dummy-j400'],true);
+ assert.equal(recovered.state.scoreEvents['card-undo'].roundId,'jeopardy');
+ assert.equal(Object.keys(recovered.state.scoreEvents).length,3);
+ await change(r=>applyStartRound(r,'jeopardy'));
+ await assert.rejects(change(r=>applyShowQuestion(r,{id:'dummy-j400',roundId:'jeopardy',basePoints:400,prompt:'Dummy',answer:'Dummy'},'repeat')),/unavailable/);
+ assert.equal((await get(ref(fresh,'sessions/mechanics/state/teams/A/score'))).val(),100);
+});

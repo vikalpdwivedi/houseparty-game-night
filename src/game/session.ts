@@ -1,18 +1,26 @@
-import { get, onValue, ref, runTransaction, serverTimestamp, set } from 'firebase/database';
+import { get, onValue, ref, runTransaction, serverTimestamp, set, type DatabaseReference } from 'firebase/database';
 import type { GameRound, MatchState, ScreenId, TeamId } from '../shared/types';
 import { GAME_REGISTRY } from '../shared/gameRegistry';
 import { getFirebaseClients } from '../firebase/client';
 import { requireHost, signInPlayer } from '../firebase/auth';
 import { canUseComeback, DEFAULT_COMEBACK, key, normalize, type ComebackPolicy, type SessionRecord } from './model';
-import { loadQuestion, publicQuestion } from './questions';
+import { loadQuestion, publicQuestion, type PrivateQuestion } from './questions';
 export const newId = () => crypto.randomUUID();
 export function sessionRef(id: string) { return ref(getFirebaseClients().db, `sessions/${key(id)}`); }
 export async function mutateSession(id: string, change: (record: SessionRecord) => void) {
   await requireHost();
-  const result = await runTransaction(sessionRef(id), (value: SessionRecord | null) => {
+  return commitSessionChange(sessionRef(id), change);
+}
+/** RTDB rules enforce host access; keep rejected transitions out of Firebase retry callbacks. */
+export async function commitSessionChange(target: DatabaseReference, change: (record: SessionRecord) => void) {
+  let failure: unknown;
+  const result = await runTransaction(target, (value: SessionRecord | null) => {
     if (!value) return value;
-    const record = normalize(value); change(record); record.state.version++; record.state.updatedAt = Date.now(); return record;
+    try {
+      const record = normalize(value); change(record); record.state.version++; record.state.updatedAt = Date.now(); return record;
+    } catch (error) { failure = error; return undefined; }
   }, { applyLocally: false });
+  if (failure) throw failure;
   if (!result.committed || !result.snapshot.exists()) throw new Error('Session does not exist or update rejected');
   return normalize(result.snapshot.val() as SessionRecord);
 }
@@ -44,30 +52,14 @@ export async function joinTeam(id: string, teamId: TeamId, displayName: string) 
 }
 export function setScreen(id: string, screenId: ScreenId) { return mutateSession(id, r => { r.state.screenId = screenId; }); }
 export function startRound(id: string, roundId: string) {
-  return mutateSession(id, r => {
-    if (!r.state.rounds[key(roundId)]) throw new Error('Unknown round');
-    r.state.currentRoundId = roundId; r.state.screenId = 'round-intro'; r.state.phase = 'idle';
-    r.state.publicQuestion = null; r.state.currentQuestionInstanceId = null; delete r.state.revealedAnswer;
-    delete r.control.comebackTeam; delete r.control.dailyDouble; delete r.control.attemptedTeams;
-  });
+  return mutateSession(id, r => applyStartRound(r, roundId));
 }
 export function declareComeback(id: string, team: TeamId) {
-  return mutateSession(id, r => {
-    const round = r.state.rounds[r.state.currentRoundId ?? ''];
-    if (!round || !GAME_REGISTRY[round.gameType].canUseComeback || !['idle', 'scored'].includes(r.state.phase) || r.control.comebackTeam || !canUseComeback(r, team)) throw new Error('Comeback unavailable');
-    r.control.comebackTeam = team;
-  });
+  return mutateSession(id, r => applyDeclareComeback(r, team));
 }
 export async function showQuestion(id: string, questionId: string, dailyDouble = false) {
   const q = await loadQuestion(id, questionId); const instance = newId();
-  return mutateSession(id, r => {
-    if (!['idle', 'scored'].includes(r.state.phase) || q.roundId !== r.state.currentRoundId || r.state.completedQuestionIds[q.id]) throw new Error('Question unavailable');
-    if (dailyDouble && r.control.comebackTeam) throw new Error('Daily Double cannot stack with comeback');
-    r.state.publicQuestion = publicQuestion(q);
-    if (r.control.comebackTeam) r.state.publicQuestion.eligibleTeams = [r.control.comebackTeam];
-    r.control.dailyDouble = dailyDouble; r.control.attemptedTeams = {};
-    r.state.currentQuestionInstanceId = instance; r.state.phase = 'question'; r.state.screenId = 'game'; delete r.state.revealedAnswer;
-  });
+  return mutateSession(id, r => applyShowQuestion(r, q, instance, dailyDouble));
 }
 export function openBuzzers(id: string) { return mutateSession(id, r => {
   if (r.state.phase !== 'question' || !r.state.publicQuestion) throw new Error('No question ready');
@@ -100,4 +92,29 @@ export function finishQuestion(id: string) {
 }
 export function finishMatch(id: string) {
   return mutateSession(id, r => { r.state.screenId = 'winner'; r.state.phase = 'idle'; r.state.publicQuestion = null; r.state.currentQuestionInstanceId = null; delete r.state.revealedAnswer; delete r.control.comebackTeam; });
+}
+
+/** Shared transition used by the transactional service and regression tests. */
+export function applyStartRound(r: SessionRecord, roundId: string) {
+  if (!r.state.rounds[key(roundId)]) throw new Error('Unknown round');
+  r.state.currentRoundId = roundId; r.state.screenId = 'round-intro'; r.state.phase = 'idle';
+  r.state.publicQuestion = null; r.state.currentQuestionInstanceId = null; delete r.state.revealedAnswer;
+  delete r.control.comebackTeam; delete r.control.dailyDouble; delete r.control.attemptedTeams;
+}
+
+/** Shared transition used by the transactional service and regression tests. */
+export function applyDeclareComeback(r: SessionRecord, team: TeamId) {
+  const round = r.state.rounds[r.state.currentRoundId ?? ''];
+  if (!round || !GAME_REGISTRY[round.gameType].canUseComeback || !['idle', 'scored'].includes(r.state.phase) || r.control.comebackTeam || !canUseComeback(r, team)) throw new Error('Comeback unavailable');
+  r.control.comebackTeam = team;
+}
+
+/** Shared transition used by the transactional service and regression tests. */
+export function applyShowQuestion(r: SessionRecord, q: PrivateQuestion, instance: string, dailyDouble = false) {
+  if (!['idle', 'scored'].includes(r.state.phase) || q.roundId !== r.state.currentRoundId || r.state.completedQuestionIds[q.id]) throw new Error('Question unavailable');
+  if (dailyDouble && r.control.comebackTeam) throw new Error('Daily Double cannot stack with comeback');
+  r.state.publicQuestion = publicQuestion(q);
+  if (r.control.comebackTeam) r.state.publicQuestion.eligibleTeams = [r.control.comebackTeam];
+  r.control.dailyDouble = dailyDouble; r.control.attemptedTeams = {};
+  r.state.currentQuestionInstanceId = instance; r.state.phase = 'question'; r.state.screenId = 'game'; delete r.state.revealedAnswer;
 }
