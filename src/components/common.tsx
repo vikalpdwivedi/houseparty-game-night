@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { HostPersona, TeamId } from '../shared/types';
-import type { UiSession } from './sessionAdapter';
+import type { Conn, UiSession } from './liveSession';
 
 export function HostPortrait({ host, size = 'md', label = true }: { host?: HostPersona; size?: 'sm' | 'md' | 'lg'; label?: boolean }) {
   if (!host) return null;
@@ -42,12 +42,15 @@ export function Confetti({ count = 60 }: { count?: number }) {
   return <div className="confetti" aria-hidden>{bits.map(b => <i key={b.i} style={{ left: `${b.left}%`, animationDelay: `${b.delay}s`, animationDuration: `${b.dur}s`, background: `hsl(${b.hue} 90% 60%)` }} />)}</div>;
 }
 
-export function useConnection() {
-  const [online, setOnline] = useState(navigator.onLine);
-  useEffect(() => {
-    const on = () => setOnline(true), off = () => setOnline(false);
-    window.addEventListener('online', on); window.addEventListener('offline', off);
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
-  }, []);
-  return online;
+export function ConnBadge({ conn }: { conn: Conn }) {
+  const label = { live: '● Live', connecting: '◌ Connecting…', offline: '○ Offline – reconnecting' }[conn];
+  return <span className={`conn ${conn === 'live' ? 'on' : 'off'}`}>{label}</span>;
+}
+
+/** Loading / error / missing-session states shared by all three clients. Returns null when ready. */
+export function Gate({ state, error }: { state: UiSession | null | undefined; error: string | null }) {
+  if (error) return <div className="gate"><h2>Can't reach the game</h2><p>{error}</p><small>Check .env.local Firebase config and network; the page keeps retrying.</small></div>;
+  if (state === undefined) return <div className="gate"><h2>Connecting…</h2></div>;
+  if (state === null) return <div className="gate"><h2>Session not found</h2><p>Check the room code, or ask the host to create the session.</p></div>;
+  return null;
 }

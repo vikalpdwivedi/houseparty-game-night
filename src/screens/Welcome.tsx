@@ -1,21 +1,24 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { HostPortrait } from '../components/common';
-import { getAdapter, useSession } from '../components/sessionAdapter';
+import { HOST_PERSONAS } from '../components/liveSession';
 
-/** Landing page: picks the client role. */
+/** Landing page: enter a room code, pick the client role. */
 export default function Landing() {
-  const { state: s } = useSession();
+  const [code, setCode] = useState('');
+  const nav = useNavigate();
+  const go = (role: string) => code.trim() && nav(`/${role}/${encodeURIComponent(code.trim())}`);
   return (
     <main className="shell">
       <div className="eyebrow">NOV 14 · GAME NIGHT</div>
       <h1>Welcome to <em>Game Night</em></h1>
-      <div className="characters">{s?.hosts.map(h => <HostPortrait key={h.id} host={h} size="sm" />)}</div>
+      <div className="characters">{HOST_PERSONAS.map(h => <HostPortrait key={h.id} host={h} size="sm" />)}</div>
+      <input className="name-input" style={{ maxWidth: 360 }} placeholder="Room code" value={code} onChange={e => setCode(e.target.value)} />
       <nav>
-        <Link className="cta" to="/tv/DEMO123">TV Display</Link>
-        <Link className="cta alt" to="/host/DEMO123">Host Controls</Link>
-        <Link className="cta alt" to="/join/DEMO123">Join Team</Link>
+        <button className="cta" disabled={!code.trim()} onClick={() => go('tv')}>TV Display</button>
+        <button className="cta alt" disabled={!code.trim()} onClick={() => go('host')}>Host Controls</button>
+        <button className="cta alt" disabled={!code.trim()} onClick={() => go('join')}>Join Team</button>
       </nav>
-      <small>Demo mode · mock data in this browser only · <button className="link" onClick={() => { getAdapter().resetAll(); }}>reset demo</button></small>
     </main>
   );
 }

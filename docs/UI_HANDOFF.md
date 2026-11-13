@@ -1,26 +1,20 @@
-# UI handoff (feat/game-ui)
+# UI integration notes (feat/integration)
 
-## Files (Claude-owned)
-- `src/screens/{Welcome,TV,Host,Join}.tsx`, `src/App.tsx`, `src/styles.css`
-- `src/components/common.tsx` (portraits, scorebar, join panel, confetti), `src/components/games/index.tsx` (per-gameType renderers + Jeopardy board)
-- `src/components/sessionAdapter.ts` — **the integration seam**. `SessionAdapter` interface + `useSession()` hook + a localStorage mock (syncs across tabs). Replace `createMockAdapter` with Codex's services (state = `UiSession`: `MatchState` plus buzz/board/comeback UI fields). Needed from Codex beyond `MatchState`: buzzer winner for current instance, board config, comeback config/armed team, host-only question bank + answer fetch.
-- `public/hosts/*.svg` — labeled placeholder caricatures; swap files keeping names.
+Mock adapter removed. `src/components/liveSession.ts` subscribes via `subscribeSession` (+ `.info/connected`) and maps `SessionRecord` -> `UiSession`. TV, host and phone all render from that one RTDB state; nothing is held in localStorage except Firebase Auth persistence.
 
-## Not done / caveats
-- QR code: not generated (no dependency); join URL + code shown instead.
-- Host sign-in not implemented (needs Codex Auth); host UI is NOT a security boundary.
-- Mock bank holds only placeholder text. Mock "answers" live in localStorage, not the bundle's real content.
-- Not verified on real devices or in a browser by me; only `npm run build` was run (passed).
+- Routes: `/tv/:id`, `/host/:id` (email/password + allowlist, then create-session if missing), `/join/:id` (anonymous auth, `joinTeam`, `buzz`).
+- Jeopardy board metadata: host publishes `{id, category, points}` tiles into the round's public `config.tiles` (auto on entering a Jeopardy round, or "Republish board"). Prompts/answers stay in `/privateQuestions`. Tile ids are the question ids, so use non-revealing ids.
+- Host action ids (`newId`) are held stable across retries until success; undo targets last non-undone event.
+- Phone buzzer: PENDING until the transaction resolves; rejection shows a retry message; offline => "RECONNECTING"; attempted/ineligible teams blocked.
+- Persona images are public placeholders in `public/hosts`. Team persona assignment is in Host > Teams.
+- Not done: QR code (URL shown), comeback policy edits after creation (fixed at session creation per engine).
 
-## Smoke test (two tabs: `/tv/DEMO123`, `/host/DEMO123`; phones `/join/DEMO123`)
-1. Landing "reset demo", open TV + Host + 2 Join tabs.
-2. Join tab 1 -> Team A, tab 2 -> Team B; names appear in TV Lobby (Host > Flow > lobby).
-3. Flow: welcome -> lobby -> team-reveal -> round-intro; TV transitions.
-4. Choose game "Know Your Hosts", pick a question: TV shows portrait, prompt, points, BUZZERS CLOSED.
-5. Open buzzers: phones show red BUZZ; press both fast -> exactly one "YOU BUZZED FIRST", other LOCKED OUT; TV highlights winner.
-6. Reset & reopen works; Reveal shows answer banner; ✓ team adds points once (repeat click no change); Undo reverts.
-7. Jeopardy: board tiles; correct answer disables tile permanently.
-8. Flags round shows flag placeholder.
-9. Teams tab: move player, rename, manual score, comeback config.
-10. Flow > winner: confetti + winner. Refresh each tab: state persists.
-11. Narrow the window to 390px (join) and 1920x1080 (TV): no overflow.
+## Smoke test (needs `.env.local` or emulators per docs/FIREBASE_SETUP.md)
+1. Host signs in, creates a session; TV `/tv/<id>` shows lobby; two phones join different teams.
+2. Import/author questions (Jeopardy needs category + points); start Jeopardy -> board appears on TV.
+3. Pick a tile, open buzzers; both phones tap: one BUZZED, the other LOCKED OUT; TV banner matches.
+4. Mark correct -> score +points once; retry/double click no double score; undo reverses once.
+5. Wrong -> "Next team's attempt" lets the other team buzz; the first cannot.
+6. Declare comeback before picking a question (later half, behind enough).
+7. Refresh TV/host/phones mid-round: state, score, tile status recover. Toggle airplane mode on a phone: RECONNECTING.
+8. Finish match -> winner screen. As an anonymous phone, confirm /host shows login and private bank is unreadable.

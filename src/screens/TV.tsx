@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom';
-import { Confetti, HostPortrait, JoinPanel, ScoreBar } from '../components/common';
+import { ConnBadge, Confetti, Gate, HostPortrait, JoinPanel, ScoreBar } from '../components/common';
 import { GAME_RENDERERS } from '../components/games';
-import { useSession, type UiSession } from '../components/sessionAdapter';
+import { useLiveSession, type UiSession } from '../components/liveSession';
 import { GAME_REGISTRY } from '../shared/gameRegistry';
 import type { TeamId } from '../shared/types';
 
@@ -95,12 +95,13 @@ function Winner({ s }: { s: UiSession }) {
 }
 
 export default function TV() {
-  const { sessionId = 'DEMO123' } = useParams();
-  const { state: s } = useSession();
-  if (!s) return <main className="tv"><div className="scene center"><h1>Connecting…</h1></div></main>;
+  const { sessionId = '' } = useParams();
+  const { state: s, error, conn } = useLiveSession(sessionId);
+  if (!s) return <main className="tv"><Gate state={s} error={error} /></main>;
   const screen = s.match.screenId;
   return (
     <main className="tv">
+      {conn !== 'live' && <div className="tv-conn"><ConnBadge conn={conn} /></div>}
       <div key={screen} className="screen-in">
         {screen === 'welcome' && <Welcome s={s} />}
         {screen === 'lobby' && <Lobby s={s} sessionId={sessionId} />}

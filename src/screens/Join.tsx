@@ -1,65 +1,81 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useConnection } from '../components/common';
-import { useSession } from '../components/sessionAdapter';
+import { ConnBadge, Gate } from '../components/common';
+import { useLiveSession } from '../components/liveSession';
+import { buzz, joinTeam, signInPlayer } from '../game';
 import type { TeamId } from '../shared/types';
 
-type Local = 'idle' | 'pending' | 'won' | 'lost';
-
 export default function Join() {
-  const { sessionId = 'DEMO123' } = useParams();
-  const { adapter, state: s } = useSession();
-  const online = useConnection();
-  const key = `hp-uid-${sessionId}`;
-  const [uid, setUid] = useState<string | null>(() => { try { return localStorage.getItem(key); } catch { return null; } });
+  const { sessionId = '' } = useParams();
+  const { state: s, error, conn } = useLiveSession(sessionId);
+  const [uid, setUid] = useState<string | null>(null);
+  const [authErr, setAuthErr] = useState<string | null>(null);
   const [name, setName] = useState('');
-  const [local, setLocal] = useState<Local>('idle');
-  const instance = s?.match.currentQuestionInstanceId;
-  useEffect(() => setLocal('idle'), [instance]);
-  // Recover: if a refresh lost the player record, show join again.
-  const player = uid && s ? s.match.players[uid] : null;
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const instance = s?.match.currentQuestionInstanceId ?? null;
+  useEffect(() => { signInPlayer().then(u => setUid(u.uid)).catch(e => setAuthErr(e.message)); }, []);
+  useEffect(() => { setMsg(null); setPending(false); }, [instance]);
 
-  if (!s) return <main className="phone"><h2>Connecting…</h2></main>;
-  if (!player) {
-    const join = (t: TeamId) => {
-      if (!name.trim()) return;
-      const id = adapter.joinTeam(name.trim(), t); setUid(id);
-      try { localStorage.setItem(key, id); } catch { /* ignore */ }
+  if (authErr) return <main className="phone"><div className="gate"><h2>Sign-in failed</h2><p>{authErr}</p></div></main>;
+  if (!s || !uid) return <main className="phone"><Gate state={s} error={error} />{s && !uid && <div className="gate"><h2>Signing in…</h2></div>}</main>;
+
+  const player = s.match.players[uid];
+  const lobby = s.match.screenId === 'lobby';
+  if (!player || (lobby && msg === 'switch')) {
+    const join = async (t: TeamId) => {
+      setBusy(true); setMsg(null);
+      try { await joinTeam(sessionId, t, name || player?.displayName || ''); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
     };
     return (
       <main className="phone">
         <div className="eyebrow">ROOM {sessionId}</div>
         <h1>Pick your <em>side</em></h1>
-        <input className="name-input" placeholder="Your name" value={name} maxLength={20} onChange={e => setName(e.target.value)} />
+        <input className="name-input" placeholder="Your name" value={name} maxLength={40} onChange={e => setName(e.target.value)} />
         <div className="team-pick">
-          {(['A', 'B'] as TeamId[]).map(t => <button key={t} className={`team-btn team-${t}`} disabled={!name.trim()} onClick={() => join(t)}>{s.match.teams[t].name}<small>{s.match.teams[t].memberIds.length} joined</small></button>)}
+          {(['A', 'B'] as TeamId[]).map(t => <button key={t} className={`team-btn team-${t}`} disabled={busy || !(name.trim() || player)} onClick={() => join(t)}>{s.match.teams[t].name}<small>{s.match.teams[t].memberIds.length} joined</small></button>)}
         </div>
+        {msg && msg !== 'switch' && <p className="err">{msg}</p>}
+        <ConnBadge conn={conn} />
       </main>
     );
   }
 
-  const winner = s.buzz.winner, open = s.buzz.open, q = s.match.publicQuestion;
-  const mineWon = winner?.playerUid === uid, teamWon = winner?.teamId === player.teamId;
-  let status: 'pending' | 'buzzed' | 'locked' | 'ready' | 'wait' = 'wait';
-  if (local === 'pending') status = 'pending';
-  else if (mineWon) status = 'buzzed';
+  const { winner } = s.buzz, q = s.match.publicQuestion, team = player.teamId;
+  const attempted = !!s.record.control.attemptedTeams?.[team];
+  const eligible = !!q?.eligibleTeams.includes(team);
+  const offline = conn !== 'live';
+  let status: 'pending' | 'buzzed' | 'locked' | 'ready' | 'wait' | 'offline' = 'wait';
+  if (pending) status = 'pending';
+  else if (winner?.playerUid === uid) status = 'buzzed';
   else if (winner) status = 'locked';
-  else if (open) status = 'ready';
-  const label = { pending: 'SENDING…', buzzed: 'YOU BUZZED FIRST!', locked: teamWon ? 'YOUR TEAM HAS IT' : 'LOCKED OUT', ready: 'BUZZ!', wait: q ? 'WAIT FOR HOST' : 'WAITING' }[status];
+  else if (offline) status = 'offline';
+  else if (s.buzz.open && eligible && !attempted) status = 'ready';
+  const label = {
+    pending: 'SENDING…', buzzed: 'YOU BUZZED FIRST!', offline: 'RECONNECTING…',
+    locked: winner?.teamId === team ? 'YOUR TEAM HAS IT' : 'LOCKED OUT',
+    ready: 'BUZZ!', wait: !q ? 'WAITING' : attempted ? 'YOUR TEAM ALREADY TRIED' : !eligible ? 'NOT YOUR TURN' : 'WAIT FOR HOST',
+  }[status];
   const press = async () => {
-    if (status !== 'ready') return;
-    setLocal('pending');
-    const r = await adapter.buzz(uid!); setLocal(r === 'won' ? 'won' : 'lost');
-    navigator.vibrate?.(r === 'won' ? 200 : 60);
+    if (status !== 'ready' || !instance) return;
+    setPending(true); setMsg(null);
+    try {
+      const r = await buzz(sessionId, instance, team);
+      navigator.vibrate?.(r.status === 'won' ? 200 : 60);
+      if (r.status === 'lost') setMsg('Too slow – another team buzzed first.');
+    } catch (e) { setMsg(`Buzz not confirmed: ${(e as Error).message}. Tap to retry.`); }
+    finally { setPending(false); }
   };
   return (
     <main className="phone buzzer-screen">
       <div className="phone-top">
-        <span className={`conn ${online ? 'on' : 'off'}`}>{online ? '● Connected' : '○ Offline – reconnecting'}</span>
-        <span className={`team-tag team-${player.teamId}`}>{s.match.teams[player.teamId].name} · {player.displayName}</span>
+        <ConnBadge conn={conn} />
+        <span className={`team-tag team-${team}`}>{s.match.teams[team].name} · {player.displayName}</span>
       </div>
-      {q && <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts</p>}
+      {q ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
       <button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button>
+      {msg && <p className="err">{msg}</p>}
       <div className="phone-score">{s.match.teams.A.name} <b>{s.match.teams.A.score}</b> · <b>{s.match.teams.B.score}</b> {s.match.teams.B.name}</div>
     </main>
   );
