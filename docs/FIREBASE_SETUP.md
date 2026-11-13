@@ -30,6 +30,12 @@ npx firebase deploy --only hosting
 
 Hosting serves `dist` with SPA rewrites; `/tv/:sessionId`, `/host/:sessionId`, and `/join/:sessionId` share one origin.
 
+### Production build configuration
+
+Create `.env.local` in the exact project/worktree directory where `npm run build` runs. Use the five `VITE_FIREBASE_*` names in `.env.example` (including `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_DATABASE_URL`), and explicitly set `VITE_USE_FIREBASE_EMULATORS=false`. Names such as `VITE_API_KEY` are not read by the client. Vite embeds values at build time: changing the file requires rebuilding before deploying. The Vite build preflight rejects missing/blank required values and any emulator setting other than `false`; it reports variable names only. Keep `.env.local` ignored and never print its values during verification.
+
+For the production project, deploy Hosting only with `npx firebase deploy --only hosting --project houseparty-game-night`. Verify the rendered TV and Join routes in a JavaScript-capable browser after deployment; HTTP 200 alone does not verify Firebase initialization.
+
 ## Local emulation
 
 `npm run test:emulator` uses project `demo-houseparty`, port 9000, isolated from production, and mocked auth contexts for security tests. It needs network on first run to download the emulator JAR. `npm test` alone skips emulator cases.
