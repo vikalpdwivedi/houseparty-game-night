@@ -1,3 +1,15 @@
+# Codex launch settings
+
+**Initial model:** GPT-6.1 Sol (`gpt-6.1-sol`) — **Low reasoning effort**. Select the model and effort in the Codex interface before pasting or running this prompt. The prompt itself does not change your selected model.
+
+**Only for tricky Firebase security, concurrent buzzer races or repeated failing tests:** increase the same model to **Medium** until solved, then revert to Low.
+
+**Cheaper, narrowly scoped follow-ups:** GPT-6 Luna (`gpt-6-luna`) — **Low**, or Medium if a small fix needs reasoning. Don't use Luna Low for the entire initial backend implementation. Avoid Astra, High/Extra High reasoning and extra subagents. If your Codex account doesn't offer these models, use the closest available efficient coding model.
+
+**Usage policy:** Work in short, demonstrably working milestones, run focused tests before expensive suites, keep summaries brief, don't repeatedly re-read the repo, and do not spawn subagents.
+
+---
+
 You are Codex implementing the **backend/game-engine half** of the House Party Game Night starter repository. Deadline is tomorrow. Work fast, keep architecture minimal, test the sensitive paths. Read `docs/ARCHITECTURE.md`, `src/shared/types.ts`, `src/shared/gameRegistry.ts`, and `README.md` FIRST.
 
 Use your **standard efficient model/Low effort**, without spawning subagents. Work in `feat/game-engine` branch or dedicated worktree. Scope ownership: `src/firebase/**`, `src/game/**`, `database.rules.json`, tests, setup docs. Avoid editing UI files or shared types. If the contract is inadequate, document proposed changes for a coordinated merge rather than silently breaking it.
