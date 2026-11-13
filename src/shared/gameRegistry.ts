@@ -1,0 +1,6 @@
+import type { GameModuleDefinition } from './types';
+export const GAME_REGISTRY: Record<string, GameModuleDefinition> = {
+  trivia: { type: 'trivia', label: 'Know Your Hosts', canBuzz: true, canUseComeback: true, defaultBasePoints: 100 },
+  jeopardy: { type: 'jeopardy', label: 'Jeopardy', canBuzz: true, canUseComeback: true, defaultBasePoints: 100 },
+  flags: { type: 'flags', label: 'Fun with Flags', canBuzz: true, canUseComeback: true, defaultBasePoints: 100 },
+};
