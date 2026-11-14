@@ -5,7 +5,7 @@ import { JeopardyBoard } from '../components/games';
 import { HOST_PERSONAS, publishBoard, type UiSession } from '../components/liveSession';
 import type { useBuzzerTest } from '../audio/buzzerTestApi';
 import {
-  STAGED_REVEAL, canUseComeback, declareComeback, finishMatch, finishQuestion, openBuzzers, resetBuzzer, revealAnswer, score, setScreen, showQuestion, startRound,
+  STAGED_REVEAL, finishMatch, finishQuestion, openBuzzers, resetBuzzer, revealAnswer, score, setScreen, showQuestion, startRound,
   type PrivateQuestion, type ScoreAction,
 } from '../game';
 import type { ScreenId, TeamId } from '../shared/types';
@@ -19,7 +19,7 @@ const short = (t: string, n = 70) => (t.length > n ? t.slice(0, n - 1) + '…' :
 
 export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion>; offline: boolean; test: ReturnType<typeof useBuzzerTest> }) {
   const { busy, err, run, idFor } = useRun();
-  const [manualAward, setManualAward] = useState(false), [dd, setDd] = useState(false), [pts, setPts] = useState(0);
+  const [manualAward, setManualAward] = useState(false), [pts, setPts] = useState(0);
   const m = s.match, c = s.record.control, order = m.roundOrder, cur = m.currentRoundId;
   const round = cur ? m.rounds[cur] : null, q = m.publicQuestion, winner = s.buzz.winner, instance = m.currentQuestionInstanceId ?? '';
   const questions = Object.values(bank).filter(x => x.roundId === cur);
@@ -56,7 +56,7 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
   const undoable = Object.values(m.scoreEvents).filter(e => e.reason !== 'undo' && !c.undone?.[e.id]).sort((a, b) => b.createdAt - a.createdAt)[0];
   const undo = () => { if (!undoable) return; const k = `undo:${undoable.id}`; run(() => score(sid, { id: idFor(k), teamId: undoable.teamId, reason: 'undo', reversesEventId: undoable.id } as ScoreAction), k); };
   const done = (x: PrivateQuestion) => !!m.completedQuestionIds[x.id];
-  const pick = (x: PrivateQuestion) => run(() => showQuestion(sid, x.id, dd));
+  const pick = (x: PrivateQuestion) => run(() => showQuestion(sid, x.id));
   const staged = !!round && STAGED_REVEAL.has(round.gameType) && !!q && !q.prompt;
 
   const qBtn = (x: PrivateQuestion, label: string, thumb?: string) => (
@@ -94,7 +94,7 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
       </section>
 
       {round?.gameType === 'jeopardy' && <section className="panel"><h3>2 · {q ? 'This tile' : 'The board'}</h3>
-        {!questions.length ? <p className="hint">No questions for this game yet. Open the <b>Questions</b> tab to fill the board.</p> : <JeopardyLive sid={sid} s={s} bank={bank} run={run} idFor={idFor} dd={dd} />}
+        {!questions.length ? <p className="hint">No questions for this game yet. Open the <b>Questions</b> tab to fill the board.</p> : <JeopardyLive sid={sid} s={s} bank={bank} run={run} idFor={idFor} />}
       </section>}
       {round && round.gameType !== 'jeopardy' && <section className="panel"><h3>2 · {q ? 'This question' : 'Pick a question'}</h3>
         {q && m.phase === 'question' && <button className="big go" onClick={() => run(() => openBuzzers(sid))}>{staged ? '▶ Show question & open buzzers' : '▶ Open buzzers'}</button>}
@@ -147,14 +147,6 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
         {round?.gameType === 'jeopardy' && <>
           <h4>Fix a mistake</h4>
           <div className="row"><button disabled={!undoable} onClick={undo}>↶ Undo last score</button></div>
-          <h4>Jeopardy extras</h4>
-          <label className="check"><input type="checkbox" checked={dd} onChange={e => setDd(e.target.checked)} />Make the next question a Daily Double</label>
-          <div className="row">{TEAMS.map(t => {
-            const ok = canPick && !c.comebackTeam && canUseComeback(s.record, t);
-            return <button key={t} className={c.comebackTeam === t ? 'on' : ''} disabled={!ok} onClick={() => run(() => declareComeback(sid, t))}>
-              {c.comebackTeam === t ? `Comeback armed: ${m.teams[t].name}` : m.comebackUsed[t] ? `${m.teams[t].name}: comeback used` : `Comeback card for ${m.teams[t].name}${ok ? '' : ' (not available)'}`}</button>;
-          })}</div>
-          <small>Do this before picking the question.</small>
         </>}
         <h4>End of the night</h4>
         <button className="warn-btn" onClick={() => confirm('End the match and show the winner on the TV?') && run(() => finishMatch(sid))}>🏆 Finish match & show the winner</button>

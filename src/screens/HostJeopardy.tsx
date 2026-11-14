@@ -9,7 +9,7 @@ type Runner = Pick<ReturnType<typeof useRun>, 'run' | 'idFor'>;
 const other = (t: TeamId): TeamId => (t === 'A' ? 'B' : 'A');
 
 /** Host controls for the turn-based Jeopardy board: pick tile → judge → back to board. */
-export function JeopardyLive({ sid, s, bank, run, idFor, dd }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion>; dd: boolean } & Runner) {
+export function JeopardyLive({ sid, s, bank, run, idFor }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion> } & Runner) {
   const m = s.match, c = s.record.control, j = c.jeopardy ?? {}, q = m.publicQuestion, priv = q ? bank[q.id] : undefined;
   const instance = m.currentQuestionInstanceId ?? '';
   const picker = j.picker ?? 'A', turn: TeamId | null = q && (m.phase === 'question' || m.phase === 'locked') ? c.passedTo ?? j.turn ?? null : null;
@@ -34,7 +34,7 @@ export function JeopardyLive({ sid, s, bank, run, idFor, dd }: { sid: string; s:
           <button key={t} className={picker === t ? 'on' : ''} onClick={() => picker !== t && run(() => setPicker(sid, t))}>{m.teams[t].name}</button>)}</div>
         <h4 className="step-title">Tap the tile the team chose</h4>
       </>}
-    <JeopardyBoard s={s} onPick={tid => bank[tid] && run(() => showQuestion(sid, tid, dd))} />
+    <JeopardyBoard s={s} onPick={tid => bank[tid] && run(() => showQuestion(sid, tid))} />
   </>);
 
   return (<>

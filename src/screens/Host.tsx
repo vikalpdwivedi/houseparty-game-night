@@ -81,7 +81,7 @@ function HostConsole({ sessionId }: { sessionId: string }) {
 function CreateSession({ sessionId }: { sessionId: string }) {
   const [types, setTypes] = useState<string[]>(['trivia', 'photo', 'jeopardy']);
   const [names, setNames] = useState<Record<TeamId, string>>(DEFAULT_TEAM_NAMES);
-  const [pol, setPol] = useState(DEFAULT_COMEBACK);
+  const [pol] = useState({ ...DEFAULT_COMEBACK, enabled: false });
   const { busy, err, run } = useRun();
   const create = () => run(() => {
     const seen: Record<string, number> = {};
@@ -97,12 +97,6 @@ function CreateSession({ sessionId }: { sessionId: string }) {
       <div className="row">{types.map((t, i) => <button key={i} onClick={() => setTypes(types.filter((_, j) => j !== i))}>{i + 1}. {GAME_REGISTRY[t].label} ✕</button>)}</div>
       <div className="row">{Object.values(GAME_REGISTRY).filter(g => g.type !== 'flags').map(g => <button key={g.type} onClick={() => setTypes([...types, g.type])}>＋ {g.label}</button>)}</div>
       <div className="row">{TEAMS.map(t => <label key={t}>Team {t} name<input value={names[t]} onChange={e => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
-      <div className="row">
-        <label className="check"><input type="checkbox" checked={pol.enabled} onChange={e => setPol({ ...pol, enabled: e.target.checked })} />Comeback card</label>
-        <label>Min deficit<input type="number" value={pol.minimumDeficit} onChange={e => setPol({ ...pol, minimumDeficit: +e.target.value })} /></label>
-        <label>Fraction behind (0–1)<input type="number" step={0.05} value={pol.deficitFraction} onChange={e => setPol({ ...pol, deficitFraction: +e.target.value })} /></label>
-        <label>Max extra bonus<input type="number" value={pol.maxExtra} onChange={e => setPol({ ...pol, maxExtra: +e.target.value })} /></label>
-      </div>
       <button className="go" disabled={busy || !types.length} onClick={create}>{busy ? 'Creating…' : 'Create session'}</button>
       {err && <p className="err">{err}</p>}
     </section>
