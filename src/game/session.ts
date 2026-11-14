@@ -97,6 +97,8 @@ export function finishMatch(id: string) {
 /** Shared transition used by the transactional service and regression tests. */
 export function applyStartRound(r: SessionRecord, roundId: string) {
   if (!r.state.rounds[key(roundId)]) throw new Error('Unknown round');
+  r.control.matchStarted = true;
+  if (r.control.buzzerTest) r.control.buzzerTest.active = false;
   r.state.currentRoundId = roundId; r.state.screenId = 'round-intro'; r.state.phase = 'idle';
   r.state.publicQuestion = null; r.state.currentQuestionInstanceId = null; delete r.state.revealedAnswer;
   delete r.control.comebackTeam; delete r.control.dailyDouble; delete r.control.attemptedTeams;
