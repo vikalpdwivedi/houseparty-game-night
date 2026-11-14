@@ -6,7 +6,7 @@ import { canUseComeback, mutateSession, subscribeSession, type SessionRecord } f
 import { portraitPath } from './visualState';
 import type { BuzzerResult, HostPersona, MatchState, TeamId } from '../shared/types';
 
-export interface BoardTile { id: string; category: string; points: number }
+export interface BoardTile { id: string; category: string; points: number; col?: number }
 export interface UiSession {
   record: SessionRecord;
   match: MatchState;
@@ -26,7 +26,7 @@ export const HOST_PERSONAS: HostPersona[] = ['vikalp', 'nikhil', 'dakshita', 'ha
 export function boardOf(match: MatchState, roundId: string | null): UiSession['board'] {
   const raw = roundId ? match.rounds[roundId]?.config?.tiles : undefined;
   const tiles: BoardTile[] = Array.isArray(raw) ? (raw as BoardTile[]).filter(t => t && t.id) : raw && typeof raw === 'object' ? Object.values(raw as Record<string, BoardTile>) : [];
-  const categories = [...new Set(tiles.map(t => t.category))];
+  const categories = [...new Set([...tiles].sort((a, b) => (a.col ?? 99) - (b.col ?? 99)).map(t => t.category))];
   const points = [...new Set(tiles.map(t => t.points))].sort((a, b) => a - b);
   return { categories, points, tiles };
 }
@@ -66,7 +66,7 @@ export function useLiveSession(sessionId: string) {
 
 /** Publishes board metadata only. Call from host route with tiles derived from the private bank. */
 export function publishBoard(sessionId: string, roundId: string, tiles: BoardTile[]) {
-  const safe = tiles.map(t => ({ id: t.id, category: t.category, points: t.points }));
+  const safe = tiles.map(t => ({ id: t.id, category: t.category, points: t.points, ...(t.col === undefined ? {} : { col: t.col }) }));
   return mutateSession(sessionId, r => { const round = r.state.rounds[roundId]; if (!round) throw new Error('Unknown round'); round.config = { tiles: safe }; });
 }
 

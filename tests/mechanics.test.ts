@@ -122,8 +122,8 @@ test('rendered Jeopardy board disables completed tiles and TV selection', () => 
   r.state.rounds.jeopardy.config={tiles:[{id:'done',category:'Dummy',points:100},{id:'open',category:'Dummy',points:200}]};
   r.state.completedQuestionIds.done=true;
   const host=renderToStaticMarkup(createElement(JeopardyBoard,{s:toUi(r),onPick:()=>{}}));
-  assert.match(host, /<button disabled="" class="jtile done"><\/button>/);
-  assert.match(host, /<button class="jtile ">200<\/button>/);
+  assert.match(host, /<button disabled="" class="jtile done"[^>]*>.*no points.*<\/button>/);
+  assert.match(host, /<button class="jtile "[^>]*><span class="jpts">200<\/span><\/button>/);
   const tv=renderToStaticMarkup(createElement(JeopardyBoard,{s:toUi(r)}));
   assert.equal((tv.match(/disabled=""/g)??[]).length,2);
 });

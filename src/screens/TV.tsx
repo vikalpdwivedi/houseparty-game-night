@@ -139,6 +139,8 @@ function Game({ s }: { s: UiSession }) {
   const passedTo = s.record.control.passedTo;
   const passBanner = passedTo && m.phase === 'locked' ? <div className={`winner-banner team-${passedTo}`}><span>↪ {m.teams[passedTo].name}</span><small>second chance to answer</small></div> : null;
   const art = questionArt(m, winner?.teamId ?? null, canBuzz);
+  const jeo = r?.gameType === 'jeopardy' ? s.record.control.jeopardy : undefined;
+  const turnBanner = jeo?.turn && m.phase === 'question' ? <div className={`winner-banner team-${jeo.turn}`}><span>🎯 {m.teams[jeo.turn].name}</span><small>{jeo.hintTotal ? 'read the clues and answer' : 'your question — answer out loud'}</small></div> : null;
   return (
     <section className="scene question">
       <div className="q-head"><span className="chip">{q.category ?? r?.title}</span><SpecialBanner s={s} /><span className="chip gold">{q.basePoints} pts</span>
@@ -146,6 +148,7 @@ function Game({ s }: { s: UiSession }) {
       <div className="q-body">{mod?.media(s)}{held ? <h1 className="prompt">{r?.gameType === 'photo' ? 'Get your phones ready…' : `${subject?.displayName ?? 'Your host'}’s question is coming…`}</h1> : <h1 className={`prompt ${q.prompt.length > 110 ? 'xl' : q.prompt.length > 55 ? 'long' : ''}`}>{q.prompt}</h1>}
         {art.kind === 'waiting' && <div className="think-corner" aria-hidden><Art className="think-pose" src={asset('characters/poses/sejal_thinking.webp')} /><Art className="think-icon" src={asset('ui/icons/thinking.webp')} /></div>}</div>
       {m.revealedAnswer && <div className="answer-banner pop">{m.revealedAnswer}</div>}
+      {turnBanner && <div className="result-row">{jeo?.turn && <TeamPortraits s={s} id={jeo.turn} />}{turnBanner}</div>}
       {!(art.kind === 'result' || art.kind === 'buzzed') && passBanner && <div className="result-row">{passBanner}</div>}
       {(art.kind === 'result' || art.kind === 'buzzed') && (
         <div className="result-row">

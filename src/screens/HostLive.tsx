@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { JeopardyLive } from './HostJeopardy';
 import { HostBuzzerTestPanel } from '../components/BuzzerTest';
 import { JeopardyBoard } from '../components/games';
 import { HOST_PERSONAS, publishBoard, type UiSession } from '../components/liveSession';
@@ -35,9 +36,9 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
   const guide = hostGuide(s, questions.length);
 
   // Jeopardy: keep the public board in step with the private question list automatically.
-  const wantTiles = round?.gameType === 'jeopardy' ? questions.map(x => x.id).sort().join() : null;
-  const haveTiles = s.board.tiles.map(t => t.id).sort().join();
-  const boardOf = (id: string) => Object.values(bank).filter(x => x.roundId === id).map(x => ({ id: x.id, category: x.category ?? 'Misc', points: x.basePoints }));
+  const wantTiles = round?.gameType === 'jeopardy' ? questions.map(x => `${x.id}|${x.category ?? 'Misc'}|${x.basePoints}|${x.col}`).sort().join() : null;
+  const haveTiles = s.board.tiles.map(t => `${t.id}|${t.category}|${t.points}|${t.col}`).sort().join();
+  const boardOf = (id: string) => Object.values(bank).filter(x => x.roundId === id).map(x => ({ id: x.id, category: x.category ?? 'Misc', points: x.basePoints, ...(x.col === undefined ? {} : { col: x.col }) }));
   useEffect(() => {
     if (cur && wantTiles !== null && wantTiles !== haveTiles && !offline) run(() => publishBoard(sid, cur, boardOf(cur)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -92,7 +93,10 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
         })}</div>
       </section>
 
-      {round && <section className="panel"><h3>2 · {q ? 'This question' : 'Pick a question'}</h3>
+      {round?.gameType === 'jeopardy' && <section className="panel"><h3>2 · {q ? 'This tile' : 'The board'}</h3>
+        {!questions.length ? <p className="hint">No questions for this game yet. Open the <b>Questions</b> tab to fill the board.</p> : <JeopardyLive sid={sid} s={s} bank={bank} run={run} idFor={idFor} dd={dd} />}
+      </section>}
+      {round && round.gameType !== 'jeopardy' && <section className="panel"><h3>2 · {q ? 'This question' : 'Pick a question'}</h3>
         {q && m.phase === 'question' && <button className="big go" onClick={() => run(() => openBuzzers(sid))}>{staged ? '▶ Show question & open buzzers' : '▶ Open buzzers'}</button>}
         {q && m.phase === 'buzzing' && !winner && <button className="big quiet" onClick={() => run(() => finishQuestion(sid))}>Nobody buzzed — close this question</button>}
 
@@ -127,7 +131,7 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
       <details className="more panel"><summary>More controls <small>(rarely needed)</small></summary>
         <h4>Change what the TV is showing</h4>
         <div className="row">{(Object.keys(SCREEN_LABELS) as ScreenId[]).map(sc => <button key={sc} className={m.screenId === sc ? 'on' : ''} onClick={() => run(() => setScreen(sid, sc))}>{SCREEN_LABELS[sc]}</button>)}</div>
-        {q && <>
+        {q && round?.gameType !== 'jeopardy' && <>
           <h4>Fix a mistake</h4>
           <div className="row">
             <button onClick={() => run(() => resetBuzzer(sid, false))}>Let the other team buzz</button>
@@ -141,6 +145,8 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
             <button className="bad" onClick={() => mark(t, 'incorrect')}>✗ {m.teams[t].name} wrong</button></span>)}</div>}
         </>}
         {round?.gameType === 'jeopardy' && <>
+          <h4>Fix a mistake</h4>
+          <div className="row"><button disabled={!undoable} onClick={undo}>↶ Undo last score</button></div>
           <h4>Jeopardy extras</h4>
           <label className="check"><input type="checkbox" checked={dd} onChange={e => setDd(e.target.checked)} />Make the next question a Daily Double</label>
           <div className="row">{TEAMS.map(t => {

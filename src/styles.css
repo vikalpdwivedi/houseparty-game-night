@@ -348,3 +348,45 @@ details.more h4{margin:16px 0 6px;color:var(--mute)}
 button.link.danger{color:#ff9b9b;margin-top:10px}
 .game-chips button,.game-chips button b,.game-chips button.on{color:var(--text)}.game-chips button.on{background:#2f3566}
 .pts-row button.on,.pts-pick button.on,.host-pick button.on,.pts-row button,.pts-pick button,.host-pick button{color:var(--text)}
+/* ---- Jeopardy board (turn-based, no buzzers) ---- */
+.jwrap{display:flex;flex-direction:column;gap:1.4vh;width:100%;flex:1;min-height:0}
+.jbar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.jleft{color:var(--mute);font-weight:700;font-size:clamp(.9rem,1.4vw,1.4rem)}
+.pick-chip{background:var(--A);color:#190812;animation:pulse 1.6s infinite}.pick-chip.team-B{background:var(--B);color:#031a24}.pick-chip em{font-style:normal;opacity:.75;font-weight:700;margin-left:.4em}
+.jboard{display:grid;gap:1.2vh .8vw;width:100%;max-width:1600px;margin:0 auto;flex:1;min-height:0;perspective:1200px}
+.jhead{background:linear-gradient(135deg,#6a3fd6,#3b2a8c);padding:1vh 8px;border-radius:14px;font-weight:900;font-size:clamp(.85rem,min(1.6vw,3vh),1.8rem);text-transform:uppercase;letter-spacing:.05em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.3vh;text-align:center;line-height:1.1;overflow-wrap:anywhere;border:2px solid #8f73ff;box-shadow:0 6px 18px #0006,inset 0 1px 0 #fff3;animation:jdrop .6s both cubic-bezier(.2,.9,.3,1.2)}
+.jico{font-size:1.5em;line-height:1;filter:drop-shadow(0 2px 3px #0008)}
+.jtile{position:relative;overflow:hidden;background:linear-gradient(160deg,#3a6bff 0%,#2346c7 55%,#1a2f8f 100%);color:var(--gold);font-weight:900;font-size:clamp(1.6rem,min(3.8vw,8vh),4.2rem);padding:0;min-height:44px;border-radius:14px;border:2px solid #7d9bff;text-shadow:0 3px 0 #0008,0 0 18px #ffd96d55;font-variant-numeric:tabular-nums;box-shadow:0 8px 16px #0006,inset 0 2px 0 #fff4;animation:jflip .6s both cubic-bezier(.2,.9,.3,1.1);transition:transform .15s,filter .15s}
+.jtile::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 35%,#fff3 50%,transparent 65%);transform:translateX(-120%);animation:jshine 5s infinite}
+.jtile .jpts{position:relative;z-index:1}
+.jtile:not(:disabled):hover,.jtile:not(:disabled):focus-visible{transform:translateY(-3px) scale(1.04);filter:brightness(1.18)}
+.jtile:disabled{cursor:default;opacity:1}
+.jtile.empty{background:none;border:0;box-shadow:none;animation:none}.jtile.empty::after{display:none}
+.jtile.done{background:#0f1428;border-color:#232a4a;box-shadow:none;text-shadow:none;color:var(--text);animation:none;filter:saturate(.7)}.jtile.done::after{display:none}
+.jres{display:flex;flex-wrap:wrap;gap:.6vh .6vw;align-items:center;justify-content:center;font-size:clamp(.8rem,min(1.6vw,3vh),1.6rem)}
+.jwon{display:flex;align-items:center;gap:.4em;animation:pop .5s}.jwon b{color:#6ee7b7}
+.jnone{color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:.8em}
+.tface{display:inline-grid;place-items:center;width:2.4em;height:2.4em;border-radius:50%;overflow:hidden;background:var(--A);color:#190812;font-weight:900;border:2px solid var(--A)}.tface.team-B{background:var(--B);border-color:var(--B);color:#031a24}.tface img{width:100%;height:100%;object-fit:cover;object-position:top}
+.jwrap.compact .jtile{font-size:1.1rem;min-height:40px;animation:none}.jwrap.compact .jhead{font-size:.7rem;animation:none}.jwrap.compact .jboard{gap:6px}.jwrap.compact .jtile::after{display:none}
+@keyframes jdrop{from{transform:translateY(-30px) rotateX(40deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes jflip{from{transform:rotateY(90deg) scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes jshine{0%,70%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@media (prefers-reduced-motion:reduce){.jtile,.jhead,.jtile::after{animation:none!important}}
+/* Guess-the-character clues */
+.hint-list{list-style:none;margin:0;padding:0;display:grid;gap:1.4vh;flex:1.4;min-width:0}
+.hint{display:flex;align-items:center;gap:1.2vw;padding:1.4vh 1.6vw;border-radius:18px;background:#1a2038;border:2px dashed var(--line);color:var(--mute);font-size:clamp(1.2rem,min(2.4vw,4.6vh),2.6rem);font-weight:800;line-height:1.2}
+.hint b{display:grid;place-items:center;flex:none;width:1.6em;height:1.6em;border-radius:50%;background:#2a3358;font-size:.8em}
+.hint.on{background:linear-gradient(135deg,#2a3f9a,#3a2a8c);border:2px solid #8f73ff;color:var(--text);animation:pop .5s}.hint.on b{background:var(--gold);color:#2a2100}
+.q-body:has(.hint-list) .prompt{flex:.8;font-size:clamp(1.6rem,min(3.2vw,6vh),3.6rem)}
+/* Jeopardy editor + host panel */
+.jed-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.jed-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.jed-cat{display:flex;align-items:center;gap:4px;background:#4b35a8;border-radius:10px;padding:4px 6px}.jed-cat input{min-width:0;width:100%;background:transparent;border:0;border-bottom:1px solid #fff5;color:#fff;font-weight:800;padding:6px 2px;font-size:.85rem}
+.jed-cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 2px;min-height:64px;background:#17204a;border:2px dashed #3a4466;overflow:hidden}.jed-cell b{color:var(--gold);font-size:1.15rem}.jed-cell small{font-size:.68rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jed-cell.has{background:#1e3ca8;border:2px solid #5d82ff}.jed-cell.on{outline:3px solid var(--mint)}
+.hint-in{display:block;width:100%;margin-top:6px;padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--panel)}
+.picker-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}.now-hints{margin:6px 0;padding-left:1.4em;color:var(--mute)}.now-hints li.on{color:#6ee7b7;font-weight:700}.now-meta{margin:0;color:var(--gold);font-weight:800}
+.guide-done{font-weight:700;color:#6ee7b7}
+@media (max-width:520px){.jed-cat input{font-size:.7rem}.jed-cell small{display:none}}
+.jeo-phone{flex:1;display:grid;place-content:center;gap:12px;text-align:center;padding:0 8px}.jeo-logo{font-size:4rem}.jeo-phone h2{margin:0;font-size:2rem}
+.jeo-turn{font-weight:900;font-size:1.3rem;padding:12px 16px;border-radius:16px;background:var(--A);color:#190812}.jeo-turn.team-B{background:var(--B);color:#031a24}

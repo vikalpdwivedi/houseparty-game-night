@@ -9,6 +9,15 @@ export function hostGuide(s: UiSession, questionCount: number): Guide {
   const m = s.match, c = s.record.control, round = m.currentRoundId ? m.rounds[m.currentRoundId] : null, q = m.publicQuestion;
   const team = (id: 'A' | 'B') => m.teams[id].name;
   if (!round) return { tone: 'start', title: 'Choose a game to start', hint: 'Tap one of the games below. The TV will show how that game works.' };
+  if (round.gameType === 'jeopardy' && questionCount) {
+    const j = c.jeopardy ?? {}, left = s.board.tiles.filter(x => !m.completedQuestionIds[x.id]).length;
+    if (!q) return left === 0 && s.board.tiles.length
+      ? { tone: 'done', title: 'Board cleared!', hint: 'Every tile is played. Move on to the next game.' }
+      : { tone: 'act', title: `${team(j.picker ?? 'A')} picks a tile`, hint: 'Tap the tile they choose on the board below.' };
+    if (m.phase === 'scored') return { tone: 'done', title: 'Tile finished', hint: 'The answer is on the TV. Press “Back to the board” when ready.' };
+    const who = c.passedTo ?? j.turn;
+    return { tone: 'act', title: `${who ? team(who) : 'A team'}${c.passedTo ? ' gets a second chance' : ' is answering'}`, hint: j.hintTotal ? 'Reveal clues one by one, then mark their answer correct or wrong.' : 'Listen to their answer, then mark it correct or wrong.' };
+  }
   if (!q) {
     if (!questionCount) return { tone: 'act', title: `${round.title} has no questions yet`, hint: 'Open the Questions tab and add some, then come back here.' };
     return { tone: 'act', title: `Ready to play ${round.title}`, hint: 'The TV is showing the rules. Pick a question below when everyone is ready.' };

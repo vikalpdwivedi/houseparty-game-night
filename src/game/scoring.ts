@@ -21,12 +21,16 @@ export function applyScore(record: SessionRecord, action: ScoreAction, hostUid: 
     c.undone[original.id] = true; event.delta = -original.delta; event.reversesEventId = original.id;
   } else {
     const q = s.publicQuestion, instance = s.currentQuestionInstanceId;
-    if (!q || !instance || !['buzzing', 'locked', 'revealed'].includes(s.phase) || s.completedQuestionIds[q.id]) throw new Error('No scorable question');
+    const turn = s.rounds[s.currentRoundId ?? '']?.gameType === 'jeopardy' ? c.jeopardy?.turn : undefined; // turn-based, no buzzer
+    if (!q || !instance || !(turn ? ['question', 'locked', 'buzzing', 'revealed'] : ['buzzing', 'locked', 'revealed']).includes(s.phase) || s.completedQuestionIds[q.id]) throw new Error('No scorable question');
     if (!q.eligibleTeams.includes(action.teamId)) throw new Error('Team is not eligible');
     const winner = record.buzzers?.[instance]?.winner;
     const passed = c.passedTo === action.teamId;
-    if (!action.manualAward && !passed && winner?.teamId !== action.teamId) throw new Error('Team did not win buzzer');
-    if (c.passedTo && !passed && !action.manualAward) throw new Error('Question was passed to the other team');
+    if (turn) { if (!action.manualAward && action.teamId !== (c.passedTo ?? turn)) throw new Error('It is not that team’s turn'); }
+    else {
+      if (!action.manualAward && !passed && winner?.teamId !== action.teamId) throw new Error('Team did not win buzzer');
+      if (c.passedTo && !passed && !action.manualAward) throw new Error('Question was passed to the other team');
+    }
     if (action.points !== undefined && (!Number.isSafeInteger(action.points) || action.points < 0 || action.points > 100000)) throw new Error('Invalid points');
     c.outcomes ??= {};
     const outcomeKey = `${q.id}:${action.teamId}`;

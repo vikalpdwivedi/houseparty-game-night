@@ -137,4 +137,9 @@ export function applyShowQuestion(r: SessionRecord, q: PrivateQuestion, instance
   if (r.control.comebackTeam) r.state.publicQuestion.eligibleTeams = [r.control.comebackTeam];
   r.control.dailyDouble = dailyDouble; r.control.attemptedTeams = {};
   r.state.currentQuestionInstanceId = instance; r.state.phase = 'question'; r.state.screenId = 'game'; delete r.state.revealedAnswer;
+  if (r.state.rounds[q.roundId]?.gameType === 'jeopardy') {
+    // Turn-based: the picking team answers first. No buzzers.
+    const j = r.control.jeopardy ??= {};
+    j.picker ??= 'A'; j.turn = j.picker; j.hints = []; j.hintTotal = q.kind === 'hints' ? q.hints?.length ?? 0 : 0;
+  }
 }

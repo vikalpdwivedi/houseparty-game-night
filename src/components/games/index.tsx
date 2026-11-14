@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { HostPortrait } from '../common';
 import { useQuestionImage } from '../useQuestionImage';
 import type { UiSession } from '../liveSession';
+import type { TeamId } from '../../shared/types';
 
 /** Reusable renderer per registered gameType. Public data only — never answers. */
 export interface GameRenderer {
@@ -13,6 +14,10 @@ export interface GameRenderer {
 
 /** Rules shown on the TV before a game starts. */
 export const HOW_TO_PLAY: Record<string, { tagline: string; steps: string[] }> = {
+  jeopardy: {
+    tagline: 'Pick a tile. Trust your brain.',
+    steps: ['Teams take turns choosing a category and a point value from the board.', 'No buzzers — the team that chose answers out loud to Sejal.', 'Wrong answer? It passes to the other team for a second chance (usually for fewer points).', 'Every tile gets used once. The board ends when it’s cleared.'],
+  },
   trivia: {
     tagline: 'How well do you know your hosts?',
     steps: ['Sejal picks a host — their caricature appears, then the question.', 'Hit the buzzer on your phone. First team to buzz answers first.', 'Correct = full points. Wrong = the question passes to the other team.', 'The second team can still win points — the host decides how many.'],
@@ -27,6 +32,17 @@ export const HOW_TO_PLAY: Record<string, { tagline: string; steps: string[] }> =
 function QuestionImage({ s, fallback }: { s: UiSession; fallback?: ReactNode }) {
   const src = useQuestionImage(s.match.sessionId, s.match.publicQuestion);
   return src ? <img className="q-img" src={src} alt="Question picture" /> : <>{fallback ?? null}</>;
+}
+
+/** Guess-the-character clues: revealed ones show their text, the rest stay locked until the host reveals them. */
+function HintList({ s }: { s: UiSession }) {
+  const j = s.record.control.jeopardy, total = j?.hintTotal ?? 0, shown = j?.hints ?? [];
+  if (!total) return null;
+  return (
+    <ol className="hint-list">{Array.from({ length: total }, (_, i) => shown[i]
+      ? <li key={i} className="hint on" style={{ animationDelay: '0s' }}><b>{i + 1}</b><span>{shown[i]}</span></li>
+      : <li key={i} className="hint"><b>{i + 1}</b><span>?</span></li>)}</ol>
+  );
 }
 
 const waiting = <div className="waiting"><h2>Next question coming up…</h2></div>;
@@ -45,23 +61,47 @@ export const GAME_RENDERERS: Record<string, GameRenderer> = {
     idle: () => waiting,
   },
   jeopardy: {
-    media: s => <QuestionImage s={s} />,
+    media: s => <><QuestionImage s={s} /><HintList s={s} /></>,
     idle: s => <JeopardyBoard s={s} />,
   },
 };
 
-export function JeopardyBoard({ s, onPick }: { s: UiSession; onPick?: (tileId: string) => void }) {
+const CATEGORY_ICONS: [RegExp, string][] = [[/flag/i, '🏳️'], [/meme/i, '😂'], [/charact|who/i, '🕵️'], [/cartoon|anim/i, '🎨'], [/movie|film|bolly|holly/i, '🎬'], [/music|song/i, '🎵'], [/food/i, '🍕'], [/sport/i, '⚽']];
+export const categoryIcon = (name: string) => CATEGORY_ICONS.find(([re]) => re.test(name))?.[1] ?? '⭐';
+
+/** Small round face of a team (first assigned host), for "who won this tile". */
+function TeamFace({ s, id }: { s: UiSession; id: TeamId }) {
+  const host = s.hosts.find(h => h.id === s.match.teams[id].hostPersonaIds[0]);
+  return <span className={`tface team-${id}`} title={s.match.teams[id].name}>{host ? <img src={host.imagePath} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} /> : id}</span>;
+}
+
+export function JeopardyBoard({ s, onPick, compact }: { s: UiSession; onPick?: (tileId: string) => void; compact?: boolean }) {
   const { categories, points, tiles } = s.board;
   if (!tiles.length) return <div className="waiting"><h2>Board not published yet</h2></div>;
+  const results = s.record.control.jeopardy?.results ?? {};
+  const picker = s.record.control.jeopardy?.picker;
+  const left = tiles.filter(t => !s.match.completedQuestionIds[t.id]).length;
   return (
-    <div className="jboard" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)`, gridTemplateRows: `auto repeat(${points.length}, 1fr)` }}>
-      {categories.map(c => <div key={'h' + c} className="jhead">{c}</div>)}
-      {points.map(p => categories.map(c => {
-        const tile = tiles.find(t => t.category === c && t.points === p);
-        if (!tile) return <div key={c + p} className="jtile done" />;
-        const done = !!s.match.completedQuestionIds[tile.id];
-        return <button key={tile.id} disabled={done || !onPick} className={`jtile ${done ? 'done' : ''}`} onClick={() => onPick?.(tile.id)}>{done ? '' : p}</button>;
-      }))}
+    <div className={`jwrap ${compact ? 'compact' : ''}`}>
+      {!compact && <div className="jbar">
+        {left === 0 ? <span className="chip gold">Board cleared! 🎉</span> : picker && <span className={`chip pick-chip team-${picker}`}>{s.match.teams[picker].name} <em>choose a tile</em></span>}
+        <span className="jleft">{left} of {tiles.length} left</span>
+      </div>}
+      <div className="jboard" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)`, gridTemplateRows: `auto repeat(${points.length}, 1fr)` }}>
+        {categories.map((c, i) => <div key={'h' + c} className="jhead" style={{ animationDelay: `${i * 0.08}s` }}><span className="jico" aria-hidden>{categoryIcon(c)}</span><span>{c}</span></div>)}
+        {points.map(p => categories.map((c, ci) => {
+          const tile = tiles.find(t => t.category === c && t.points === p);
+          if (!tile) return <div key={c + p} className="jtile empty" />;
+          const done = !!s.match.completedQuestionIds[tile.id], res = results[tile.id], won = (['A', 'B'] as TeamId[]).filter(id => (res?.[id] ?? 0) > 0);
+          return (
+            <button key={tile.id} disabled={done || !onPick} className={`jtile ${done ? 'done' : ''}`} style={{ animationDelay: `${0.25 + ci * 0.06 + points.indexOf(p) * 0.05}s` }} onClick={() => onPick?.(tile.id)}>
+              {done
+                ? <span className="jres">{won.length ? won.map(id => <span key={id} className="jwon"><TeamFace s={s} id={id} /><b>+{res![id]}</b></span>) : <span className="jnone">no points</span>}</span>
+                : <span className="jpts">{p}</span>}
+            </button>
+          );
+        }))}
+      </div>
     </div>
   );
 }

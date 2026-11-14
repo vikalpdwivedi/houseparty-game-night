@@ -2,6 +2,18 @@ import type { BuzzerResult, MatchState, TeamId } from '../shared/types';
 
 export interface ComebackPolicy { enabled: boolean; deficitFraction: number; minimumDeficit: number; maxExtra: number }
 export const DEFAULT_COMEBACK: ComebackPolicy = { enabled: true, deficitFraction: 0.3, minimumDeficit: 300, maxExtra: 300 };
+export interface JeopardyControl {
+  /** Team that picks the next tile; flips after every tile. */
+  picker?: TeamId;
+  /** Team answering first on the open tile. */
+  turn?: TeamId;
+  /** Hints revealed so far on the open tile. */
+  hints?: string[];
+  /** How many hints this tile has (so the TV can show empty slots). */
+  hintTotal?: number;
+  /** Per tile: points each team won (0 = tried, no points). */
+  results?: Record<string, Partial<Record<TeamId, number>>>;
+}
 export interface SessionRecord {
   state: MatchState;
   buzzers?: Record<string, { winner?: BuzzerResult }>;
@@ -15,6 +27,8 @@ export interface SessionRecord {
     passedTo?: TeamId;
     attemptedTeams?: Partial<Record<TeamId, boolean>>;
     outcomes?: Record<string, string>;
+    /** Turn-based Jeopardy (no buzzers). Public: only hints the host has already revealed. */
+    jeopardy?: JeopardyControl;
     undone?: Record<string, boolean>;
   };
 }

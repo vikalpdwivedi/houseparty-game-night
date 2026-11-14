@@ -8,6 +8,11 @@ export interface PrivateQuestion {
   category?: string; imageUrl?: string; subjectHostId?: string;
   /** Picture uploaded by the host, shrunk in the browser and stored as a data URL in this host-only record. Never copied into public session state. */
   imageData?: string;
+  /** Jeopardy tile: how it plays. 'hints' shows the 4 clues one at a time. */
+  kind?: 'text' | 'image' | 'hints';
+  hints?: string[];
+  /** Jeopardy column (0–4) so the board keeps Sejal's category order. */
+  col?: number;
 }
 export const MAX_IMAGE_DATA = 450_000;
 export function validateQuestion(input: unknown): PrivateQuestion {
@@ -20,6 +25,12 @@ export function validateQuestion(input: unknown): PrivateQuestion {
   const result: PrivateQuestion = { id: key(text('id', 128)), roundId: key(text('roundId', 128)), prompt: text('prompt', 4000), answer: text('answer', 4000), basePoints: Number(q.basePoints) };
   if (!Number.isSafeInteger(result.basePoints) || result.basePoints <= 0 || result.basePoints > 100000) throw new Error('Invalid basePoints');
   for (const field of ['category', 'imageUrl', 'subjectHostId'] as const) if (q[field] !== undefined && q[field] !== '') result[field] = text(field, 2000);
+  if (q.kind !== undefined && q.kind !== '') { if (!['text', 'image', 'hints'].includes(q.kind as string)) throw new Error('Invalid kind'); result.kind = q.kind as PrivateQuestion['kind']; }
+  if (q.col !== undefined && q.col !== '') { const col = Number(q.col); if (!Number.isInteger(col) || col < 0 || col > 9) throw new Error('Invalid column'); result.col = col; }
+  if (q.hints !== undefined) {
+    if (!Array.isArray(q.hints) || q.hints.length > 6 || q.hints.some(h => typeof h !== 'string' || h.length > 300)) throw new Error('Invalid hints');
+    const hints = (q.hints as string[]).map(h => h.trim()).filter(Boolean); if (hints.length) result.hints = hints;
+  }
   if (result.imageUrl && !/^https:\/\//.test(result.imageUrl)) throw new Error('imageUrl must use HTTPS');
   if (q.imageData !== undefined && q.imageData !== '') {
     if (typeof q.imageData !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(q.imageData) || q.imageData.length > MAX_IMAGE_DATA) throw new Error('Picture is invalid or too large');
