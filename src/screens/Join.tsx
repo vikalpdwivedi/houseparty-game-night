@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useBuzzerTest } from '../audio/buzzerTestApi';
+import { PhoneTestBuzzer } from '../components/BuzzerTest';
 import { ConnBadge, Gate } from '../components/common';
 import { useLiveSession } from '../components/liveSession';
 import { buzz, joinTeam, signInPlayer } from '../game';
@@ -14,6 +16,7 @@ export default function Join() {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const test = useBuzzerTest(sessionId);
   const instance = s?.match.currentQuestionInstanceId ?? null;
   useEffect(() => { signInPlayer().then(u => setUid(u.uid)).catch(e => setAuthErr(e.message)); }, []);
   useEffect(() => { setMsg(null); setPending(false); }, [instance]);
@@ -42,6 +45,7 @@ export default function Join() {
     );
   }
 
+  if (test.active && test.snap) return <PhoneTestBuzzer sid={sessionId} s={s} uid={uid} team={player.teamId} snap={test.snap} conn={conn} />;
   const { winner } = s.buzz, q = s.match.publicQuestion, team = player.teamId;
   const attempted = !!s.record.control.attemptedTeams?.[team];
   const eligible = !!q?.eligibleTeams.includes(team);
