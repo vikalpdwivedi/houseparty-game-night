@@ -390,3 +390,7 @@ button.link.danger{color:#ff9b9b;margin-top:10px}
 @media (max-width:520px){.jed-cat input{font-size:.7rem}.jed-cell small{display:none}}
 .jeo-phone{flex:1;display:grid;place-content:center;gap:12px;text-align:center;padding:0 8px}.jeo-logo{font-size:4rem}.jeo-phone h2{margin:0;font-size:2rem}
 .jeo-turn{font-weight:900;font-size:1.3rem;padding:12px 16px;border-radius:16px;background:var(--A);color:#190812}.jeo-turn.team-B{background:var(--B);color:#031a24}
+/* clues sit in a 2x2 grid so all four stay visible next to the answer + result rows */
+.hint-list{grid-template-columns:1fr 1fr;align-content:center;gap:1.2vh 1vw;flex:2}
+.hint{font-size:clamp(1rem,min(1.9vw,3.6vh),2rem);padding:1.2vh 1vw;min-height:0}
+.q-body:has(.hint-list){gap:2vw;padding:2vh 2vw}
