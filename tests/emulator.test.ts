@@ -87,3 +87,33 @@ test('emulator: multi-round score/card/undo ledger survives fresh clients and tr
  await assert.rejects(change(r=>applyShowQuestion(r,{id:'dummy-j400',roundId:'jeopardy',basePoints:400,prompt:'Dummy',answer:'Dummy'},'repeat')),/unavailable/);
  assert.equal((await get(ref(fresh,'sessions/mechanics/state/teams/A/score'))).val(),100);
 });
+
+test('emulator: lobby buzzer test is per-guest, lobby-only and team-bound', {skip:!enabled}, async()=>{
+ await env.clearDatabase();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const r=fixture();r.state.screenId='lobby';r.state.players={alice:{uid:'alice',displayName:'Alice',teamId:'A',joinedAt:1},bob:{uid:'bob',displayName:'Bob',teamId:'B',joinedAt:1}};delete r.buzzers;
+  await set(ref(ctx.database()),{sessions:{room:r}});
+ });
+ const alice=env.authenticatedContext('alice').database(),carol=env.authenticatedContext('carol').database(),tv=env.unauthenticatedContext().database();
+ const test=(db:typeof alice,uid:string,teamId:string)=>set(ref(db,`lobbyTests/room/${uid}`),{teamId,committedAt:serverTimestamp()});
+ await assertSucceeds(test(alice,'alice','A'));await assertSucceeds(test(alice,'alice','A')); // repeatable
+ await assertFails(test(alice,'alice','B')); // wrong team
+ await assertFails(test(alice,'bob','B')); // someone else's slot
+ await assertFails(test(carol,'carol','A')); // not a joined player
+ await assertFails(set(ref(alice,'lobbyTests/room/alice'),{teamId:'A',committedAt:5})); // client timestamp
+ await assertSucceeds(get(ref(tv,'lobbyTests/room/alice')));
+ await env.withSecurityRulesDisabled(async ctx=>{await set(ref(ctx.database(),'sessions/room/control/matchStarted'),true);});
+ await assertFails(test(alice,'alice','A')); // match started
+});
+
+test('emulator: question pictures are host-write, public-read, size/type checked', {skip:!enabled}, async()=>{
+ await env.clearDatabase();
+ await env.withSecurityRulesDisabled(async ctx=>{await set(ref(ctx.database()),{hostAllowlist:{host:true}});});
+ const host=env.authenticatedContext('host').database(),alice=env.authenticatedContext('alice').database(),tv=env.unauthenticatedContext().database();
+ const img={questionId:'q1',data:'data:image/jpeg;base64,AAAA'};
+ await assertSucceeds(set(ref(host,'questionImages/room'),img));
+ await assertSucceeds(get(ref(tv,'questionImages/room')));
+ await assertFails(set(ref(alice,'questionImages/room'),img));
+ await assertFails(set(ref(host,'questionImages/room'),{questionId:'q1',data:'javascript:alert(1)'}));
+ await assertFails(set(ref(host,'questionImages/room'),{questionId:'q1',data:'data:image/jpeg;base64,'+'A'.repeat(460000)}));
+});

@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { tvAudio } from '../audio/engine';
+import { useLobbyTests } from '../components/useLobbyTests';
 import { useTvAudioEvents } from '../audio/useTvAudio';
 import { useBuzzerTest } from '../audio/buzzerTestApi';
 import { TvTestOverlay } from '../components/BuzzerTest';
@@ -6,7 +9,7 @@ import { AudioControls } from '../components/AudioControls';
 import { ConnBadge, Confetti, Gate, HostPortrait, JoinPanel, PlayerChip, ScoreBar } from '../components/common';
 import { Art } from '../components/Art';
 import { COMEBACK_BANNER, DAILY_DOUBLE_BANNER, TEAM_ART, TIE_ART, WELCOME_ART, asset, bannerForRound, bothTeamArtsMatch, matchOutcome, questionArt, specialBanner, teamArtMatches } from '../components/visualState';
-import { GAME_RENDERERS } from '../components/games';
+import { GAME_RENDERERS, HOW_TO_PLAY } from '../components/games';
 import { useLiveSession, type UiSession } from '../components/liveSession';
 import { GAME_REGISTRY } from '../shared/gameRegistry';
 import type { TeamId } from '../shared/types';
@@ -27,8 +30,29 @@ function Welcome() {
   );
 }
 
+/** Plays the pressing guest's team sound and flashes their chip, so everyone sees (and hears) that their buzzer reaches the TV. */
+function useLobbyBuzzFeedback(sessionId: string) {
+  const { tests, loaded } = useLobbyTests(sessionId);
+  const seen = useRef<Record<string, number> | null>(null);
+  const [flash, setFlash] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!loaded) return;
+    const prev = seen.current;
+    seen.current = Object.fromEntries(Object.entries(tests).map(([u, t]) => [u, Number(t.committedAt) || 0]));
+    if (!prev) return; // first snapshot is history, not a live press
+    const fresh = Object.entries(tests).filter(([u, t]) => (Number(t.committedAt) || 0) > (prev[u] ?? 0));
+    if (!fresh.length) return;
+    tvAudio().play(fresh[fresh.length - 1][1].teamId === 'A' ? 'teamA' : 'teamB');
+    setFlash(f => ({ ...f, ...Object.fromEntries(fresh.map(([u]) => [u, true])) }));
+    const h = setTimeout(() => setFlash(f => { const n = { ...f }; for (const [u] of fresh) delete n[u]; return n; }), 1600);
+    return () => clearTimeout(h);
+  }, [tests, loaded]);
+  return { tests, flash };
+}
+
 function Lobby({ s, sessionId }: { s: UiSession; sessionId: string }) {
   const players = Object.values(s.match.players);
+  const { tests, flash } = useLobbyBuzzFeedback(sessionId);
   const assigned = (['A', 'B'] as TeamId[]).some(id => s.match.teams[id].hostPersonaIds.length);
   return (
     <section className="scene lobby">
@@ -44,7 +68,7 @@ function Lobby({ s, sessionId }: { s: UiSession; sessionId: string }) {
                 <div key={id} className={`team-card team-${id}`}>
                   <h2>{t.name}<span className="count">{mine.length}</span></h2>
                   {assigned && <div className="host-strip">{t.hostPersonaIds.map(hid => <HostPortrait key={hid} size="sm" featured host={s.hosts.find(h => h.id === hid)} />)}</div>}
-                  <ul className="chips">{mine.map(p => <PlayerChip key={p.uid} name={p.displayName} teamId={id} />)}</ul>
+                  <ul className="chips">{mine.map(p => <PlayerChip key={p.uid} name={p.displayName} teamId={id} tested={!!tests[p.uid]} flash={!!flash[p.uid]} />)}</ul>
                   {!mine.length && <small>Waiting for players…</small>}
                 </div>
               );
@@ -79,11 +103,12 @@ function RoundIntro({ s }: { s: UiSession }) {
   const idx = r ? s.match.roundOrder.indexOf(r.id) + 1 : 0;
   const banner = bannerForRound(r);
   return (
-    <section className="scene center round-intro">
+    <section className={`scene center round-intro ${r && HOW_TO_PLAY[r.gameType] ? 'has-rules' : ''}`}>
       <Art className="host-pose bob" src={asset('characters/poses/sejal_host_presenting.webp')} />
       <div className="eyebrow">ROUND {idx} OF {s.match.roundOrder.length}</div>
       <h1 className="rise">{r?.title ?? 'Get ready'}</h1>
       {banner && <Art className="game-banner" src={banner} />}
+      {r && HOW_TO_PLAY[r.gameType] && <div className="how-to"><p className="tagline">{HOW_TO_PLAY[r.gameType].tagline}</p><ol>{HOW_TO_PLAY[r.gameType].steps.map(t => <li key={t}>{t}</li>)}</ol></div>}
       <div className="playlist">{s.match.roundOrder.map(id => <span key={id} className={id === r?.id ? 'on' : ''}>{s.match.rounds[id].title}</span>)}</div>
     </section>
   );
@@ -109,14 +134,19 @@ function Game({ s }: { s: UiSession }) {
   const winPlayer = winner ? m.players[winner.playerUid] : null;
   if (!q) return <section className="scene board-scene"><div className="eyebrow">{r?.title}</div><SpecialBanner s={s} />{mod?.idle(s)}</section>;
   const canBuzz = r ? !!GAME_REGISTRY[r.gameType]?.canBuzz : false;
+  const held = m.phase === 'question' && !q.prompt;
+  const subject = s.hosts.find(h => h.id === q.subjectHostId);
+  const passedTo = s.record.control.passedTo;
+  const passBanner = passedTo && m.phase === 'locked' ? <div className={`winner-banner team-${passedTo}`}><span>↪ {m.teams[passedTo].name}</span><small>second chance to answer</small></div> : null;
   const art = questionArt(m, winner?.teamId ?? null, canBuzz);
   return (
     <section className="scene question">
       <div className="q-head"><span className="chip">{q.category ?? r?.title}</span><SpecialBanner s={s} /><span className="chip gold">{q.basePoints} pts</span>
         {canBuzz && <span className={`chip buzz-state ${s.buzz.open ? 'open' : 'closed'}`}>{winner ? 'LOCKED' : s.buzz.open ? 'BUZZERS OPEN' : 'BUZZERS CLOSED'}</span>}</div>
-      <div className="q-body">{mod?.media(s)}<h1 className={`prompt ${q.prompt.length > 110 ? 'xl' : q.prompt.length > 55 ? 'long' : ''}`}>{q.prompt}</h1>
+      <div className="q-body">{mod?.media(s)}{held ? <h1 className="prompt">{r?.gameType === 'photo' ? 'Get your phones ready…' : `${subject?.displayName ?? 'Your host'}’s question is coming…`}</h1> : <h1 className={`prompt ${q.prompt.length > 110 ? 'xl' : q.prompt.length > 55 ? 'long' : ''}`}>{q.prompt}</h1>}
         {art.kind === 'waiting' && <div className="think-corner" aria-hidden><Art className="think-pose" src={asset('characters/poses/sejal_thinking.webp')} /><Art className="think-icon" src={asset('ui/icons/thinking.webp')} /></div>}</div>
       {m.revealedAnswer && <div className="answer-banner pop">{m.revealedAnswer}</div>}
+      {!(art.kind === 'result' || art.kind === 'buzzed') && passBanner && <div className="result-row">{passBanner}</div>}
       {(art.kind === 'result' || art.kind === 'buzzed') && (
         <div className="result-row">
           {teamArtMatches(m.teams[art.teamId])
@@ -125,6 +155,7 @@ function Game({ s }: { s: UiSession }) {
             alt={art.kind === 'result' ? `${m.teams[art.teamId].name} ${art.correct ? 'correct' : 'incorrect'}` : ''} />
             : <TeamPortraits s={s} id={art.teamId} />}
           {winTeam && art.kind === 'buzzed' && <div className={`winner-banner team-${winner!.teamId}`}><span>🔔 {winTeam.name}</span><small>{winPlayer?.displayName} buzzed first</small></div>}
+          {passBanner}
           {art.kind === 'result' && <div className={`winner-banner result team-${art.teamId}`}><span>{m.teams[art.teamId].name}</span><small>{art.correct ? 'answered correctly' : 'answered incorrectly'}</small></div>}
         </div>
       )}
@@ -142,7 +173,7 @@ function Winner({ s }: { s: UiSession }) {
         : tie ? <div className="winner-portraits"><TeamPortraits s={s} id="A" size="md" /><TeamPortraits s={s} id="B" size="md" /></div> : <TeamPortraits s={s} id={winner!} size="md" />}
       <div className="eyebrow">FINAL RESULT</div>
       <h1 className="rise">{tie ? <>It's a <em>tie!</em></> : <><em>{w.name}</em> wins!</>}</h1>
-      <ScoreBar s={s} highlight={winner} />
+      <ScoreBar variant="tv" s={s} highlight={winner} />
     </section>
   );
 }
@@ -167,7 +198,7 @@ export default function TV() {
         {screen === 'game' && <Game s={s} />}
         {screen === 'winner' && <Winner s={s} />}
       </div>
-      {screen !== 'winner' && screen !== 'welcome' && <footer className="tv-foot"><ScoreBar s={s} highlight={s.buzz.winner?.teamId} /></footer>}
+      {screen !== 'winner' && screen !== 'welcome' && <footer className="tv-foot"><ScoreBar variant="tv" s={s} highlight={s.buzz.winner?.teamId} /></footer>}
     </main>
   );
 }

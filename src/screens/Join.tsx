@@ -3,8 +3,10 @@ import { useParams } from 'react-router-dom';
 import { useBuzzerTest } from '../audio/buzzerTestApi';
 import { PhoneTestBuzzer } from '../components/BuzzerTest';
 import { ConnBadge, Gate } from '../components/common';
+import { HostPortrait } from '../components/common';
 import { useLiveSession } from '../components/liveSession';
-import { buzz, joinTeam, signInPlayer } from '../game';
+import { buzz, joinTeam, lobbyBuzz, signInPlayer } from '../game';
+import { useLobbyTests } from '../components/useLobbyTests';
 import type { TeamId } from '../shared/types';
 
 export default function Join() {
@@ -17,6 +19,8 @@ export default function Join() {
   const [pending, setPending] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const test = useBuzzerTest(sessionId);
+  const lobbyTests = useLobbyTests(sessionId);
+  const [lobbySending, setLobbySending] = useState(false);
   const instance = s?.match.currentQuestionInstanceId ?? null;
   useEffect(() => { signInPlayer().then(u => setUid(u.uid)).catch(e => setAuthErr(e.message)); }, []);
   useEffect(() => { setMsg(null); setPending(false); }, [instance]);
@@ -34,10 +38,10 @@ export default function Join() {
     return (
       <main className="phone">
         <div className="eyebrow">ROOM {sessionId}</div>
-        <h1>Pick your <em>side</em></h1>
+        <h1>Pick your <em>host team</em></h1>
         <input className="name-input" placeholder="Your name" value={name} maxLength={40} onChange={e => setName(e.target.value)} />
         <div className="team-pick">
-          {(['A', 'B'] as TeamId[]).map(t => <button key={t} className={`team-btn team-${t}`} disabled={busy || !(name.trim() || player)} onClick={() => join(t)}>{s.match.teams[t].name}<small>{s.match.teams[t].memberIds.length} joined</small></button>)}
+          {(['A', 'B'] as TeamId[]).map(t => <button key={t} className={`team-btn team-${t}`} disabled={busy || !(name.trim() || player)} onClick={() => join(t)}>{s.match.teams[t].name}<span className="host-strip">{s.match.teams[t].hostPersonaIds.map(hid => <HostPortrait key={hid} size="sm" label={false} host={s.hosts.find(h => h.id === hid)} />)}</span><small>{s.match.teams[t].memberIds.length} joined</small></button>)}
         </div>
         {msg && msg !== 'switch' && <p className="err">{msg}</p>}
         <ConnBadge conn={conn} />
@@ -52,13 +56,15 @@ export default function Join() {
   const offline = conn !== 'live';
   let status: 'pending' | 'buzzed' | 'locked' | 'ready' | 'wait' | 'offline' = 'wait';
   if (pending) status = 'pending';
+  else if (s.record.control.passedTo === team) status = 'buzzed';
+  else if (s.record.control.passedTo) status = 'locked';
   else if (winner?.playerUid === uid) status = 'buzzed';
   else if (winner) status = 'locked';
   else if (offline) status = 'offline';
   else if (s.buzz.open && eligible && !attempted) status = 'ready';
   const label = {
-    pending: 'SENDING…', buzzed: 'YOU BUZZED FIRST!', offline: 'RECONNECTING…',
-    locked: winner?.teamId === team ? 'YOUR TEAM HAS IT' : 'LOCKED OUT',
+    pending: 'SENDING…', buzzed: s.record.control.passedTo === team ? 'YOUR TURN TO ANSWER!' : 'YOU BUZZED FIRST!', offline: 'RECONNECTING…',
+    locked: s.record.control.passedTo ? 'OTHER TEAM’S SECOND CHANCE' : winner?.teamId === team ? 'YOUR TEAM HAS IT' : 'LOCKED OUT',
     ready: 'BUZZ!', wait: !q ? 'WAITING' : attempted ? 'YOUR TEAM ALREADY TRIED' : !eligible ? 'NOT YOUR TURN' : 'WAIT FOR HOST',
   }[status];
   const press = async () => {
@@ -71,16 +77,30 @@ export default function Join() {
     } catch (e) { setMsg(`Buzz not confirmed: ${(e as Error).message}. Tap to retry.`); }
     finally { setPending(false); }
   };
+  const pressLobby = async () => {
+    if (lobbySending || offline) return;
+    setLobbySending(true); setMsg(null);
+    try { await lobbyBuzz(sessionId, team); navigator.vibrate?.(150); } catch (e) { setMsg(`Test not confirmed: ${(e as Error).message}. Tap to retry.`); }
+    finally { setLobbySending(false); }
+  };
+  const showLobbyTest = lobby && !q;
+  const myTest = lobbyTests.tests[uid];
   return (
     <main className="phone buzzer-screen">
-      <div className="phone-top">
+      <header className={`phone-team team-${team}`}>
+        <div className="pt-faces" aria-hidden>
+          {s.match.teams[team].hostPersonaIds.map(hid => { const h = s.hosts.find(x => x.id === hid); return h && <img key={hid} src={h.imagePath} alt="" onError={e => { e.currentTarget.style.visibility = 'hidden'; }} />; })}
+        </div>
+        <div className="pt-info"><span className="pt-label">YOUR TEAM</span><b>{s.match.teams[team].name}</b><small>{player.displayName}</small></div>
         <ConnBadge conn={conn} />
-        <span className={`team-tag team-${team}`}>{s.match.teams[team].name} · {player.displayName}</span>
-      </div>
-      {q ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
-      <div className="buzzer-wrap"><button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button></div>
+      </header>
+      {q ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts{s.match.rounds[q.roundId]?.gameType === 'photo' && q.prompt ? ` · find: ${q.prompt}` : ''}</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
+      {showLobbyTest ? <div className="buzzer-wrap lobby-test">
+        <button className={`buzzer lobby-test-btn ${myTest ? 'done' : ''}`} disabled={lobbySending || offline} onClick={pressLobby}>{lobbySending ? 'SENDING…' : offline ? 'RECONNECTING…' : myTest ? <>✔ THE TV HEARD YOU!<small>Tap to test again</small></> : <>TEST MY BUZZER<small>Tap — the TV will play your team’s sound</small></>}</button>
+      </div> :
+      <div className="buzzer-wrap"><button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button></div>}
       {msg && <p className="err">{msg}</p>}
-      <div className="phone-score">{s.match.teams.A.name} <b>{s.match.teams.A.score}</b> · <b>{s.match.teams.B.score}</b> {s.match.teams.B.name}</div>
+      <div className="phone-scores">{(['A', 'B'] as TeamId[]).map(id => <div key={id} className={`ps team-${id} ${id === team ? 'me' : ''}`}><span>{s.match.teams[id].name}{id === team && <em>YOU</em>}</span><b>{s.match.teams[id].score}</b></div>)}</div>
     </main>
   );
 }

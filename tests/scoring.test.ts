@@ -11,7 +11,7 @@ test('atomic score reducer is idempotent; undo compensates only once', () => {
 });
 test('comeback eligibility, capped extra, consumption, and no stacking',()=>{
  const r=fixture(); assert.equal(canUseComeback(r,'A'),true); assert.equal(canUseComeback(r,'B'),false);r.control.comebackTeam='A';applyScore(r,{id:'card',teamId:'A',reason:'correct'},'host',1);assert.equal(r.state.teams.A.score,800);assert.equal(r.state.comebackUsed.A,true);
- const wrong=fixture();wrong.control.comebackTeam='A';applyScore(wrong,{id:'wrong',teamId:'A',reason:'incorrect'},'host',1);assert.equal(wrong.state.teams.A.score,-500);assert.equal(wrong.state.comebackUsed.A,true);
+ const wrong=fixture();wrong.control.comebackTeam='A';applyScore(wrong,{id:'wrong',teamId:'A',reason:'incorrect'},'host',1);assert.equal(wrong.state.teams.A.score,0);assert.equal(wrong.state.comebackUsed.A,true);
  const stacked=fixture();stacked.control.comebackTeam='A';stacked.control.dailyDouble=true;assert.throws(()=>applyScore(stacked,{id:'bad',teamId:'A',reason:'correct'},'host',1));
 });
 test('second attempt may not score same team twice; winner required',()=>{

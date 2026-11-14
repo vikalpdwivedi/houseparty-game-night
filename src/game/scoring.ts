@@ -2,7 +2,7 @@ import type { ScoreEvent, TeamId } from '../shared/types';
 import { requireHost } from '../firebase/auth';
 import { key, type SessionRecord } from './model';
 import { mutateSession } from './session';
-export interface ScoreAction { id: string; teamId: TeamId; reason: 'correct' | 'incorrect' | 'manual' | 'undo'; delta?: number; reversesEventId?: string; penalizeIncorrect?: boolean; manualAward?: boolean }
+export interface ScoreAction { id: string; teamId: TeamId; reason: 'correct' | 'incorrect' | 'manual' | 'undo'; delta?: number; reversesEventId?: string; points?: number; manualAward?: boolean }
 // Pure reducer is exported for tests; only mutateSession persists it, behind host rules.
 export function applyScore(record: SessionRecord, action: ScoreAction, hostUid: string, now: number) {
   const s = record.state, c = record.control;
@@ -24,7 +24,10 @@ export function applyScore(record: SessionRecord, action: ScoreAction, hostUid: 
     if (!q || !instance || !['buzzing', 'locked', 'revealed'].includes(s.phase) || s.completedQuestionIds[q.id]) throw new Error('No scorable question');
     if (!q.eligibleTeams.includes(action.teamId)) throw new Error('Team is not eligible');
     const winner = record.buzzers?.[instance]?.winner;
-    if (!action.manualAward && winner?.teamId !== action.teamId) throw new Error('Team did not win buzzer');
+    const passed = c.passedTo === action.teamId;
+    if (!action.manualAward && !passed && winner?.teamId !== action.teamId) throw new Error('Team did not win buzzer');
+    if (c.passedTo && !passed && !action.manualAward) throw new Error('Question was passed to the other team');
+    if (action.points !== undefined && (!Number.isSafeInteger(action.points) || action.points < 0 || action.points > 100000)) throw new Error('Invalid points');
     c.outcomes ??= {};
     const outcomeKey = `${q.id}:${action.teamId}`;
     if (c.outcomes[outcomeKey]) throw new Error('Team already scored this question');
@@ -35,12 +38,15 @@ export function applyScore(record: SessionRecord, action: ScoreAction, hostUid: 
     if (action.reason === 'correct') {
       event.multiplier = c.dailyDouble || comeback ? 2 : 1;
       event.delta = q.basePoints + (comeback ? Math.min(q.basePoints, c.comebackPolicy.maxExtra) : c.dailyDouble ? q.basePoints : 0);
-      s.completedQuestionIds[q.id] = true; s.phase = 'scored';
+      if (action.points !== undefined) { event.delta = action.points; event.multiplier = q.basePoints ? action.points / q.basePoints : 1; }
+      s.completedQuestionIds[q.id] = true; s.phase = 'scored'; delete c.passedTo;
     } else {
-      event.delta = action.penalizeIncorrect === false ? 0 : -q.basePoints; s.phase = 'locked';
+      // No penalties: a wrong answer scores nothing and passes the question to the other team once.
+      event.delta = 0; s.phase = 'locked';
       c.attemptedTeams ??= {}; c.attemptedTeams[action.teamId] = true;
-      // Exclusive comeback attempt consumes the question even if incorrect.
-      if (comeback) { s.completedQuestionIds[q.id] = true; s.phase = 'scored'; }
+      const other: TeamId = action.teamId === 'A' ? 'B' : 'A';
+      if (!comeback && !c.attemptedTeams[other] && q.eligibleTeams.includes(other) && !c.outcomes[`${q.id}:${other}`]) c.passedTo = other;
+      else { s.completedQuestionIds[q.id] = true; s.phase = 'scored'; delete c.passedTo; }
     }
     if (comeback) s.comebackUsed[action.teamId] = true;
     if (s.phase === 'scored') delete c.comebackTeam;

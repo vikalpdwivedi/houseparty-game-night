@@ -89,11 +89,11 @@ test('Comeback rewards cap at +300; wrong consumes card with normal optional pen
     applyShowQuestion(r,question('jeopardy2',points),'card'); answer(r,'correct');
     assert.equal(r.state.teams.A.score,points + Math.min(points,300));
   }
-  for (const penalizeIncorrect of [true,false]) {
+  {
     const r = match(); applyStartRound(r,'jeopardy2'); applyDeclareComeback(r,'A');
     applyShowQuestion(r,question('jeopardy2',400),'wrong'); r.state.phase='buzzing';
-    applyScore(r,{id:'wrong',teamId:'A',reason:'incorrect',manualAward:true,penalizeIncorrect},'host',1);
-    assert.equal(r.state.teams.A.score,penalizeIncorrect ? -400 : 0);
+    applyScore(r,{id:'wrong',teamId:'A',reason:'incorrect',manualAward:true},'host',1);
+    assert.equal(r.state.teams.A.score,0);
     assert.equal(r.state.comebackUsed.A,true); assert.equal(r.state.phase,'scored');
     assert.equal(r.state.completedQuestionIds['jeopardy2-400'],true);
   }
@@ -126,4 +126,16 @@ test('rendered Jeopardy board disables completed tiles and TV selection', () => 
   assert.match(host, /<button class="jtile ">200<\/button>/);
   const tv=renderToStaticMarkup(createElement(JeopardyBoard,{s:toUi(r)}));
   assert.equal((tv.match(/disabled=""/g)??[]).length,2);
+});
+
+import { validateQuestion } from '../src/game/questions';
+test('question pictures: only small image data URLs are accepted and never reach the public projection', async () => {
+  const { publicQuestion } = await import('../src/game/questions');
+  const base = { id: 'q', roundId: 'r', prompt: 'Which flag?', answer: 'India', basePoints: 100 };
+  const ok = validateQuestion({ ...base, imageData: 'data:image/jpeg;base64,AAAA' });
+  assert.equal(ok.imageData, 'data:image/jpeg;base64,AAAA');
+  assert.equal('imageData' in publicQuestion(ok), false);
+  assert.throws(() => validateQuestion({ ...base, imageData: 'data:text/html;base64,AAAA' }));
+  assert.throws(() => validateQuestion({ ...base, imageData: 'data:image/jpeg;base64,' + 'A'.repeat(460000) }));
+  assert.equal(validateQuestion({ ...base, imageData: '' }).imageData, undefined);
 });

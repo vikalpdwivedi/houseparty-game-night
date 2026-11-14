@@ -11,6 +11,8 @@ export interface SessionRecord {
     buzzerTest?: { active: boolean; epoch: string };
     comebackTeam?: TeamId;
     dailyDouble?: boolean;
+    /** Team currently holding the exclusive second attempt after the other team answered wrong. */
+    passedTo?: TeamId;
     attemptedTeams?: Partial<Record<TeamId, boolean>>;
     outcomes?: Record<string, string>;
     undone?: Record<string, boolean>;

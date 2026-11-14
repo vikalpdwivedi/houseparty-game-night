@@ -108,6 +108,40 @@
           }
         }
       }
+    },
+    "lobbyTests": {
+      "$session": {
+        ".read": true,
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('sessions').child($session).child('state/players').child($uid).exists() && root.child('sessions').child($session).child('state/screenId').val() === 'lobby' && root.child('sessions').child($session).child('control/matchStarted').val() !== true && root.child('sessions').child($session).child('state/players').child($uid).child('teamId').val() === newData.child('teamId').val()",
+          ".validate": "newData.hasChildren(['teamId','committedAt'])",
+          "teamId": {
+            ".validate": "newData.val() === 'A' || newData.val() === 'B'"
+          },
+          "committedAt": {
+            ".validate": "newData.isNumber() && newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "questionImages": {
+      "$session": {
+        ".read": true,
+        ".write": "auth != null && root.child('hostAllowlist').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['questionId','data'])",
+        "questionId": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "data": {
+          ".validate": "newData.isString() && newData.val().length <= 450000 && newData.val().matches(/^data:image\\/(jpeg|png|webp);base64,/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }

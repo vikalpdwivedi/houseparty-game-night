@@ -1,6 +1,6 @@
 /** Live session bindings: RTDB subscriptions -> view model used by TV/host/phone screens. No mock state. */
 import { useEffect, useState } from 'react';
-import { onValue, ref } from 'firebase/database';
+import { goOffline, goOnline, onValue, ref } from 'firebase/database';
 import { getFirebaseClients } from '../firebase/client';
 import { canUseComeback, mutateSession, subscribeSession, type SessionRecord } from '../game';
 import { portraitPath } from './visualState';
@@ -50,7 +50,16 @@ export function useLiveSession(sessionId: string) {
       offConn = onValue(ref(db, '.info/connected'), s => setConn(s.val() ? 'live' : 'offline'));
       off = subscribeSession(sessionId, rec => { setError(null); setState(rec ? toUi(rec) : null); }, e => setError(e.message));
     } catch (e) { setError((e as Error).message); }
-    return () => { off?.(); offConn?.(); };
+    // Phones suspend sockets when the browser is backgrounded (e.g. while picking a photo). On return, force a reconnect if still down.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => { try { const { db } = getFirebaseClients(); goOffline(db); goOnline(db); } catch { /* config error already surfaced */ } }, 2000);
+      try { onValue(ref(getFirebaseClients().db, '.info/connected'), s => { if (s.val()) clearTimeout(timer); }, { onlyOnce: true }); } catch { /* ignore */ }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { off?.(); offConn?.(); clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible); };
   }, [sessionId]);
   return { state, error, conn };
 }

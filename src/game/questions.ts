@@ -6,7 +6,10 @@ import { key } from './model';
 export interface PrivateQuestion {
   id: string; roundId: string; prompt: string; answer: string; basePoints: number;
   category?: string; imageUrl?: string; subjectHostId?: string;
+  /** Picture uploaded by the host, shrunk in the browser and stored as a data URL in this host-only record. Never copied into public session state. */
+  imageData?: string;
 }
+export const MAX_IMAGE_DATA = 450_000;
 export function validateQuestion(input: unknown): PrivateQuestion {
   if (!input || typeof input !== 'object') throw new Error('Question must be an object');
   const q = input as Record<string, unknown>;
@@ -18,6 +21,10 @@ export function validateQuestion(input: unknown): PrivateQuestion {
   if (!Number.isSafeInteger(result.basePoints) || result.basePoints <= 0 || result.basePoints > 100000) throw new Error('Invalid basePoints');
   for (const field of ['category', 'imageUrl', 'subjectHostId'] as const) if (q[field] !== undefined && q[field] !== '') result[field] = text(field, 2000);
   if (result.imageUrl && !/^https:\/\//.test(result.imageUrl)) throw new Error('imageUrl must use HTTPS');
+  if (q.imageData !== undefined && q.imageData !== '') {
+    if (typeof q.imageData !== 'string' || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(q.imageData) || q.imageData.length > MAX_IMAGE_DATA) throw new Error('Picture is invalid or too large');
+    result.imageData = q.imageData;
+  }
   return result;
 }
 // Explicit projection: never spread private questions into publicly readable state.
