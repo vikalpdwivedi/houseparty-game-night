@@ -22,8 +22,8 @@ function ConfirmCard({ s, team, snap, big }: { s: UiSession; team: TeamId; snap:
 export function HostBuzzerTestPanel({ sid, s, snap, error, offline }: { sid: string; s: UiSession; snap: BuzzerTestSnapshot | null; error: string | null; offline: boolean }) {
   const [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const active = !!snap?.active;
-  if (!active && !isPregame(s.match)) return null;
-  const run = async (fn: (id: string) => Promise<void>) => { setBusy(true); setErr(null); try { await fn(sid); } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); } };
+  if (!active && !isPregame(s.record)) return null;
+  const run = async (fn: (id: string) => Promise<unknown>) => { setBusy(true); setErr(null); try { await fn(sid); } catch (e) { setErr(friendlyError(e)); } finally { setBusy(false); } };
   const dis = busy || offline;
   return (
     <section className="panel test-panel" aria-label="Buzzer Test">
