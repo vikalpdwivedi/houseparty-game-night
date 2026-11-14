@@ -1,0 +1,37 @@
+import type { BuzzerResult, MatchState, TeamId } from '../shared/types';
+
+export interface ComebackPolicy { enabled: boolean; deficitFraction: number; minimumDeficit: number; maxExtra: number }
+export const DEFAULT_COMEBACK: ComebackPolicy = { enabled: true, deficitFraction: 0.3, minimumDeficit: 300, maxExtra: 300 };
+export interface SessionRecord {
+  state: MatchState;
+  buzzers?: Record<string, { winner?: BuzzerResult }>;
+  control: {
+    comebackPolicy: ComebackPolicy;
+    matchStarted?: boolean;
+    buzzerTest?: { active: boolean; epoch: string };
+    comebackTeam?: TeamId;
+    dailyDouble?: boolean;
+    attemptedTeams?: Partial<Record<TeamId, boolean>>;
+    outcomes?: Record<string, string>;
+    undone?: Record<string, boolean>;
+  };
+}
+export function key(value: string) {
+  if (!value || value.length > 128 || /[.#$\[\]/\u0000-\u001f\u007f]/.test(value)) throw new Error('Invalid database key');
+  return value;
+}
+export function normalize(record: SessionRecord): SessionRecord {
+  const s = record.state;
+  s.currentRoundId ??= null; s.currentQuestionInstanceId ??= null; s.publicQuestion ??= null;
+  s.players ??= {}; s.rounds ??= {}; s.roundOrder ??= []; s.completedQuestionIds ??= {}; s.scoreEvents ??= {};
+  for (const round of Object.values(s.rounds)) round.config ??= {};
+  for (const team of Object.values(s.teams)) { team.memberIds = Object.values(s.players).filter(p => p.teamId === team.id).map(p => p.uid); team.hostPersonaIds ??= []; }
+  return record;
+}
+export function canUseComeback(record: SessionRecord, team: TeamId) {
+  const { state: s, control: c } = record;
+  const deficit = s.teams[team === 'A' ? 'B' : 'A'].score - s.teams[team].score;
+  const leader = s.teams[team === 'A' ? 'B' : 'A'].score;
+  const index = s.currentRoundId ? s.roundOrder.indexOf(s.currentRoundId) : -1;
+  return c.comebackPolicy.enabled && !s.comebackUsed[team] && index >= Math.floor(s.roundOrder.length / 2) && deficit >= c.comebackPolicy.minimumDeficit && deficit >= Math.max(0, leader) * c.comebackPolicy.deficitFraction;
+}

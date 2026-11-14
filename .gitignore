@@ -5,3 +5,8 @@ dist/
 .env.*.local
 .DS_Store
 firebase-debug.log
+
+database-debug.log
+*.tsbuildinfo
+
+.firebase/

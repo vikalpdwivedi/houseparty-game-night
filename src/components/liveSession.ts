@@ -1,0 +1,64 @@
+/** Live session bindings: RTDB subscriptions -> view model used by TV/host/phone screens. No mock state. */
+import { useEffect, useState } from 'react';
+import { onValue, ref } from 'firebase/database';
+import { getFirebaseClients } from '../firebase/client';
+import { canUseComeback, mutateSession, subscribeSession, type SessionRecord } from '../game';
+import { portraitPath } from './visualState';
+import type { BuzzerResult, HostPersona, MatchState, TeamId } from '../shared/types';
+
+export interface BoardTile { id: string; category: string; points: number }
+export interface UiSession {
+  record: SessionRecord;
+  match: MatchState;
+  hosts: HostPersona[];
+  buzz: { open: boolean; winner: BuzzerResult | null };
+  board: { categories: string[]; points: number[]; tiles: BoardTile[] };
+}
+
+/** Public placeholder caricatures (images only; swap files in public/hosts). */
+const TEAM_OF: Record<string, TeamId | undefined> = { vikalp: 'A', nikhil: 'A', dakshita: 'B', harshal: 'B' }; // sejal is the permanent host
+export const HOST_PERSONAS: HostPersona[] = ['vikalp', 'nikhil', 'dakshita', 'harshal', 'sejal'].map(id => ({
+  id, displayName: id[0].toUpperCase() + id.slice(1), imagePath: portraitPath(id),
+  ...(TEAM_OF[id] ? { teamId: TEAM_OF[id] } : {}),
+}));
+
+/** Jeopardy board metadata (id/category/points only, never prompts or answers) lives in the round's public config. */
+export function boardOf(match: MatchState, roundId: string | null): UiSession['board'] {
+  const raw = roundId ? match.rounds[roundId]?.config?.tiles : undefined;
+  const tiles: BoardTile[] = Array.isArray(raw) ? (raw as BoardTile[]).filter(t => t && t.id) : raw && typeof raw === 'object' ? Object.values(raw as Record<string, BoardTile>) : [];
+  const categories = [...new Set(tiles.map(t => t.category))];
+  const points = [...new Set(tiles.map(t => t.points))].sort((a, b) => a - b);
+  return { categories, points, tiles };
+}
+
+export function toUi(record: SessionRecord): UiSession {
+  const m = record.state, instance = m.currentQuestionInstanceId;
+  const winner = (instance && record.buzzers?.[instance]?.winner) || null;
+  return { record, match: m, hosts: HOST_PERSONAS, buzz: { open: m.phase === 'buzzing' && !winner, winner }, board: boardOf(m, m.currentRoundId) };
+}
+
+export type Conn = 'connecting' | 'live' | 'offline';
+/** state: undefined = loading, null = no such session. */
+export function useLiveSession(sessionId: string) {
+  const [state, setState] = useState<UiSession | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [conn, setConn] = useState<Conn>('connecting');
+  useEffect(() => {
+    let off: (() => void) | undefined, offConn: (() => void) | undefined;
+    try {
+      const { db } = getFirebaseClients();
+      offConn = onValue(ref(db, '.info/connected'), s => setConn(s.val() ? 'live' : 'offline'));
+      off = subscribeSession(sessionId, rec => { setError(null); setState(rec ? toUi(rec) : null); }, e => setError(e.message));
+    } catch (e) { setError((e as Error).message); }
+    return () => { off?.(); offConn?.(); };
+  }, [sessionId]);
+  return { state, error, conn };
+}
+
+/** Publishes board metadata only. Call from host route with tiles derived from the private bank. */
+export function publishBoard(sessionId: string, roundId: string, tiles: BoardTile[]) {
+  const safe = tiles.map(t => ({ id: t.id, category: t.category, points: t.points }));
+  return mutateSession(sessionId, r => { const round = r.state.rounds[roundId]; if (!round) throw new Error('Unknown round'); round.config = { tiles: safe }; });
+}
+
+export { canUseComeback };
