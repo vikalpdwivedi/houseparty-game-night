@@ -22,7 +22,7 @@ export interface AudioSnapshot {
   /** Only confirmations for the epoch currently active; anything else is stale and ignored. */
   /** Test subscription has emitted at least once. */
   testLoaded: boolean;
-  /** Initial subscription burst (e.g. {} then stored confirmations) is over; earlier test events are history. */
+  /** False while the first authoritative test snapshot is being absorbed as history. */
   testSettled: boolean;
   activeTestEpoch: string | null;
   testConfirmations: TestConfirmation[];
@@ -62,7 +62,7 @@ export class AudioEventDetector {
     const fresh = found.filter(c => !this.consumed.has(c.id));
     for (const c of found) this.consumed.add(c.id);
     if (fresh.length) this.persist();
-    // The test subscription loads independently and may emit {} before stored confirmations: until it settles, test events are history.
+    // Until the first authoritative test snapshot has been absorbed, test events are history.
     const testHistory = snap.testLoaded && !snap.testSettled;
     const first = !this.baselined;
     this.baselined = true;
