@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { categoryIcon } from '../components/games';
 import { deleteQuestion, saveQuestion, type PrivateQuestion } from '../game';
 import { PicturePicker } from './HostEditor';
 import { useRun } from './hostShared';
@@ -61,8 +60,7 @@ export function JeopardyEditor({ sid, roundId, bank }: { sid: string; roundId: s
       <button type="button" onClick={fillStarters}>✨ Fill empty columns with starter categories</button></div>
     {err && <p className="err">⚠ {err}</p>}{saved && <p className="saved" role="status">{saved}</p>}{!cell && problem && <p className="err" role="alert">⚠ {problem}</p>}
     <div className="jed-grid">
-      {names.map((n, c) => <label key={c} className="jed-cat"><span>{categoryIcon(n || 'x')}</span>
-        <input placeholder={`Category ${c + 1}`} value={n} maxLength={40} onChange={e => setNames(names.map((v, i) => i === c ? e.target.value : v))} onBlur={() => rename(c)} /></label>)}
+      {names.map((n, c) => <label key={c} className="jed-cat"><input placeholder={`Category ${c + 1}`} value={n} maxLength={40} onChange={e => setNames(names.map((v, i) => i === c ? e.target.value : v))} onBlur={() => rename(c)} /></label>)}
       {POINTS.map(p => names.map((_, c) => {
         const x = at(c, p), on = cell?.col === c && cell.points === p;
         return <button key={`${c}-${p}`} type="button" className={`jed-cell ${x ? 'has' : ''} ${on ? 'on' : ''}`} onClick={() => open(c, p)}>

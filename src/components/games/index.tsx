@@ -66,9 +66,6 @@ export const GAME_RENDERERS: Record<string, GameRenderer> = {
   },
 };
 
-const CATEGORY_ICONS: [RegExp, string][] = [[/flag/i, '🏳️'], [/meme/i, '😂'], [/charact|who/i, '🕵️'], [/cartoon|anim/i, '🎨'], [/movie|film|bolly|holly/i, '🎬'], [/music|song/i, '🎵'], [/food/i, '🍕'], [/sport/i, '⚽']];
-export const categoryIcon = (name: string) => CATEGORY_ICONS.find(([re]) => re.test(name))?.[1] ?? '⭐';
-
 /** Small round face of a team (first assigned host), for "who won this tile". */
 function TeamFace({ s, id }: { s: UiSession; id: TeamId }) {
   const host = s.hosts.find(h => h.id === s.match.teams[id].hostPersonaIds[0]);
@@ -88,7 +85,7 @@ export function JeopardyBoard({ s, onPick, compact }: { s: UiSession; onPick?: (
         <span className="jleft">{left} of {tiles.length} left</span>
       </div>}
       <div className="jboard" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)`, gridTemplateRows: `auto repeat(${points.length}, 1fr)` }}>
-        {categories.map((c, i) => <div key={'h' + c} className="jhead" style={{ animationDelay: `${i * 0.08}s` }}><span className="jico" aria-hidden>{categoryIcon(c)}</span><span>{c}</span></div>)}
+        {categories.map((c, i) => <div key={'h' + c} className="jhead" style={{ animationDelay: `${i * 0.08}s` }}>{c}</div>)}
         {points.map(p => categories.map((c, ci) => {
           const tile = tiles.find(t => t.category === c && t.points === p);
           if (!tile) return <div key={c + p} className="jtile empty" />;
