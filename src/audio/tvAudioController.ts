@@ -15,6 +15,7 @@ export class TvAudioController {
   /** Next delivered test snapshot is history (initial load, or first after a disconnect). */
   private testPending = true;
   private testFresh = false;
+  private everLive = false;
   private disposed = false;
 
   constructor(private sessionId: string, private detector: AudioEventDetector, private play: (cue: CueName) => void) {}
@@ -22,11 +23,18 @@ export class TvAudioController {
   setConn(c: 'connecting' | 'live' | 'offline') {
     if (c === this.conn) return;
     this.conn = c;
+    if (c === 'live') this.everLive = true;
     if (c !== 'live') { this.detector.rebaseline(); this.testPending = true; this.testFresh = false; return; }
     this.evaluate();
   }
   setSession(r: SessionRecord | null) { this.session = r; this.evaluate(); }
-  setTest(t: BuzzerTestSnapshot | null) { this.test = t; if (t) this.testFresh = true; this.evaluate(); }
+  setTest(t: BuzzerTestSnapshot | null) {
+    this.test = t;
+    // Callbacks received while disconnected (after having been live) are stale/cached and cannot serve as the
+    // post-reconnect baseline. Before the first connection they may (initial load can precede the connection flag).
+    if (t && (this.conn === 'live' || !this.everLive)) this.testFresh = true;
+    this.evaluate();
+  }
   dispose() { this.disposed = true; }
 
   private evaluate() {

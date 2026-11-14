@@ -93,3 +93,15 @@ test('test session loaded before session record: still absorbed as history', () 
   c.setTest(snap('e1', { A: att('e1', 'A'), B: att('e1', 'B') }));
   assert.deepEqual(played, ['teamB']);
 });
+
+test('offline/cached callbacks cannot satisfy the post-reconnect baseline', () => {
+  const { played, make } = rig(); const c = make();
+  c.setConn('live'); c.setSession(rec()); c.setTest(snap('e1')); // baseline
+  c.setConn('offline');
+  c.setTest(snap('e1', { A: att('e1', 'A') })); // stale callback while offline
+  c.setConn('live');
+  c.setTest(snap('e1', { A: att('e1', 'A'), B: att('e1', 'B') })); // authoritative recovery, predates reconnect
+  assert.deepEqual(played, []);
+  c.setTest(snap('e2')); c.setTest(snap('e2', { B: att('e2', 'B') })); // genuinely new, fresh epoch
+  assert.deepEqual(played, ['teamB']);
+});
