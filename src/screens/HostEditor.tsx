@@ -3,6 +3,7 @@ import { HOST_PERSONAS, type UiSession } from '../components/liveSession';
 import { MAX_IMAGE_DATA, deleteQuestion, importQuestions, newId, saveQuestion, type PrivateQuestion } from '../game';
 import { GAME_REGISTRY } from '../shared/gameRegistry';
 import { JeopardyEditor } from './HostJeopardyEditor';
+import { RapidBank } from './HostRapidBank';
 import { useRun } from './hostShared';
 
 /** Shrinks a picture in the browser so it fits comfortably in the database (no paid storage needed). */
@@ -86,7 +87,7 @@ export function HostEditor({ sid, s, bank }: { sid: string; s: UiSession; bank: 
       {err && <p className="err">⚠ {err}</p>}
       {saved && <p className="saved" role="status">{saved}</p>}
 
-      {type === 'rapid' && <p className="hint">Rapid Fire needs no questions here — Sejal reads them aloud. Set the time and points on the “Run the game” tab.</p>}
+      {type === 'rapid' && <RapidBank sid={sid} roundId={roundId} bank={bank} />}
       {type === 'jeopardy' && <JeopardyEditor sid={sid} roundId={roundId} bank={bank} />}
       {type !== 'jeopardy' && type !== 'rapid' && !editing && <>
         <div className="qcards">{list.map(x => (

@@ -6,7 +6,7 @@ import { JeopardyBoard } from '../components/games';
 import { HOST_PERSONAS, publishBoard, type UiSession } from '../components/liveSession';
 import type { useBuzzerTest } from '../audio/buzzerTestApi';
 import {
-  STAGED_REVEAL, finishMatch, finishQuestion, openBuzzers, resetBuzzer, revealAnswer, score, setScreen, showQuestion, startRound,
+  STAGED_REVEAL, rapidItems, finishMatch, finishQuestion, openBuzzers, resetBuzzer, revealAnswer, score, setScreen, showQuestion, startRound,
   type PrivateQuestion, type ScoreAction,
 } from '../game';
 import type { ScreenId, TeamId } from '../shared/types';
@@ -90,14 +90,14 @@ export function HostLive({ sid, s, bank, offline, test }: { sid: string; s: UiSe
       <section className="panel"><h3>1 · Games</h3>
         <div className="game-chips">{order.map((id, i) => {
           const r = m.rounds[id], list = Object.values(bank).filter(x => x.roundId === id), n = list.filter(x => m.completedQuestionIds[x.id]).length;
-          return <button key={id} className={id === cur ? 'on' : ''} onClick={() => start(id)}><b>{i + 1}. {r.title}</b><small>{id === cur ? 'Playing now' : r.gameType === 'rapid' ? (s.record.control.rapid?.[id]?.status === 'finished' ? 'done' : 'no questions needed') : list.length ? `${n}/${list.length} done` : 'no questions yet'}</small></button>;
+          return <button key={id} className={id === cur ? 'on' : ''} onClick={() => start(id)}><b>{i + 1}. {r.title}</b><small>{id === cur ? 'Playing now' : r.gameType === 'rapid' ? (s.record.control.rapid?.[id]?.status === 'finished' ? 'done' : `${rapidItems(bank, id).length} questions`) : list.length ? `${n}/${list.length} done` : 'no questions yet'}</small></button>;
         })}</div>
       </section>
 
       {round?.gameType === 'jeopardy' && <section className="panel"><h3>2 · {q ? 'This tile' : 'The board'}</h3>
         {!questions.length ? <p className="hint">No questions for this game yet. Open the <b>Questions</b> tab to fill the board.</p> : <JeopardyLive sid={sid} s={s} bank={bank} run={run} idFor={idFor} />}
       </section>}
-      {round?.gameType === 'rapid' && <section className="panel"><h3>2 · Rapid Fire</h3><RapidLive sid={sid} s={s} run={run} /></section>}
+      {round?.gameType === 'rapid' && <section className="panel"><h3>2 · Rapid Fire</h3><RapidLive sid={sid} s={s} bank={bank} run={run} /></section>}
       {round && round.gameType !== 'jeopardy' && round.gameType !== 'rapid' && <section className="panel"><h3>2 · {q ? 'This question' : 'Pick a question'}</h3>
         {q && m.phase === 'question' && <button className="big go" onClick={() => run(() => openBuzzers(sid))}>{staged ? '▶ Show question & open buzzers' : '▶ Open buzzers'}</button>}
         {q && m.phase === 'buzzing' && !winner && <button className="big quiet" onClick={() => run(() => finishQuestion(sid))}>Nobody buzzed — close this question</button>}

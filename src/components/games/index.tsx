@@ -126,10 +126,12 @@ export function RapidScreen({ s }: { s: UiSession }) {
       </div>
       {(r.teams.A.done || r.teams.B.done) && <div className="rapid-pills">{(['A', 'B'] as TeamId[]).filter(t => r.teams[t].done).map(t =>
         <span key={t} className={`chip rapid-pill team-${t}`}>{s.match.teams[t].name}: <b>+{r.teams[t].points}</b> <small>({r.teams[t].correct} ✓ · {r.teams[t].wrong} ✗)</small></span>)}</div>}
-      {cur && <div className={`rapid-clock ${low ? 'low' : ''} ${over ? 'over' : ''} ${r.status}`} aria-live="off">
+      {cur && <div className={`rapid-clock ${r.total > 0 ? 'small' : ''} ${low ? 'low' : ''} ${over ? 'over' : ''} ${r.status}`} aria-live="off">
         {over ? 'TIME!' : clock(left)}
         {r.status === 'paused' && <small>paused</small>}{r.status === 'ready' && <small>get ready…</small>}
       </div>}
+      {cur && r.status === 'running' && r.prompt && <h1 key={r.cursor} className={`prompt rapid-q ${r.prompt.length > 90 ? 'long' : ''}`}>{r.prompt}</h1>}
+      {cur && r.status === 'running' && r.total > 0 && !r.prompt && <h1 className="prompt rapid-q">That was the last question!</h1>}
       {cur && r.status !== 'ready' && <div className="rapid-tally"><span className="ok">✓ {r.teams[cur].correct}</span><span className="no">✗ {r.teams[cur].wrong}</span></div>}
     </div>
   );
