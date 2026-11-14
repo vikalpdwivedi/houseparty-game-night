@@ -79,7 +79,7 @@ function HostConsole({ sessionId }: { sessionId: string }) {
 }
 
 function CreateSession({ sessionId }: { sessionId: string }) {
-  const [types, setTypes] = useState<string[]>(['trivia', 'photo', 'jeopardy', 'flags']);
+  const [types, setTypes] = useState<string[]>(['trivia', 'photo', 'jeopardy']);
   const [names, setNames] = useState<Record<TeamId, string>>(DEFAULT_TEAM_NAMES);
   const [pol, setPol] = useState(DEFAULT_COMEBACK);
   const { busy, err, run } = useRun();
@@ -95,7 +95,7 @@ function CreateSession({ sessionId }: { sessionId: string }) {
     <section className="panel"><h3>Create session "{sessionId}"</h3>
       <p>Playlist (repeat a game type to play it twice):</p>
       <div className="row">{types.map((t, i) => <button key={i} onClick={() => setTypes(types.filter((_, j) => j !== i))}>{i + 1}. {GAME_REGISTRY[t].label} ✕</button>)}</div>
-      <div className="row">{Object.values(GAME_REGISTRY).map(g => <button key={g.type} onClick={() => setTypes([...types, g.type])}>＋ {g.label}</button>)}</div>
+      <div className="row">{Object.values(GAME_REGISTRY).filter(g => g.type !== 'flags').map(g => <button key={g.type} onClick={() => setTypes([...types, g.type])}>＋ {g.label}</button>)}</div>
       <div className="row">{TEAMS.map(t => <label key={t}>Team {t} name<input value={names[t]} onChange={e => setNames({ ...names, [t]: e.target.value })} /></label>)}</div>
       <div className="row">
         <label className="check"><input type="checkbox" checked={pol.enabled} onChange={e => setPol({ ...pol, enabled: e.target.checked })} />Comeback card</label>
