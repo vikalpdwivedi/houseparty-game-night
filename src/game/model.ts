@@ -7,6 +7,8 @@ export interface SessionRecord {
   buzzers?: Record<string, { winner?: BuzzerResult }>;
   control: {
     comebackPolicy: ComebackPolicy;
+    matchStarted?: boolean;
+    buzzerTest?: { active: boolean; epoch: string };
     comebackTeam?: TeamId;
     dailyDouble?: boolean;
     attemptedTeams?: Partial<Record<TeamId, boolean>>;

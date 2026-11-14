@@ -62,6 +62,50 @@
               }
             }
           }
+        },
+        ".validate": "(data.child('control/matchStarted').val() !== true || newData.child('control/matchStarted').val() === true) && (newData.child('control/buzzerTest/active').val() !== true || (newData.child('control/matchStarted').val() !== true && newData.child('state/screenId').val() === 'lobby' && newData.child('state/phase').val() === 'idle' && !newData.child('state/currentRoundId').exists() && !newData.child('state/currentQuestionInstanceId').exists() && !newData.child('state/publicQuestion').exists() && !newData.child('state/completedQuestionIds').exists() && !newData.child('state/scoreEvents').exists()))",
+        "control": {
+          "buzzerTest": {
+            ".validate": "newData.hasChildren(['active','epoch'])",
+            "active": {
+              ".validate": "newData.isBoolean()"
+            },
+            "epoch": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "matchStarted": {
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    },
+    "buzzerTests": {
+      "$session": {
+        ".read": true,
+        "$epoch": {
+          "$team": {
+            ".write": "auth != null && !data.exists() && newData.exists() && ($team === 'A' || $team === 'B') && root.child('sessions').child($session).child('control/buzzerTest/active').val() === true && root.child('sessions').child($session).child('control/buzzerTest/epoch').val() === $epoch && root.child('sessions').child($session).child('control/matchStarted').val() !== true && root.child('sessions').child($session).child('state/screenId').val() === 'lobby' && root.child('sessions').child($session).child('state/phase').val() === 'idle' && !root.child('sessions').child($session).child('state/currentRoundId').exists() && !root.child('sessions').child($session).child('state/currentQuestionInstanceId').exists() && !root.child('sessions').child($session).child('state/publicQuestion').exists() && !root.child('sessions').child($session).child('state/completedQuestionIds').exists() && !root.child('sessions').child($session).child('state/scoreEvents').exists() && root.child('sessions').child($session).child('state/players').child(auth.uid).child('teamId').val() === $team",
+            ".validate": "newData.hasChildren(['epoch','teamId','playerUid','committedAt'])",
+            "epoch": {
+              ".validate": "newData.val() === $epoch"
+            },
+            "teamId": {
+              ".validate": "newData.val() === $team"
+            },
+            "playerUid": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "committedAt": {
+              ".validate": "newData.isNumber() && newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }
