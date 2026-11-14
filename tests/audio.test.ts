@@ -3,7 +3,7 @@ import test from 'node:test';
 import { AudioEngine, clampVolume } from '../src/audio/engine';
 import { AudioEventDetector, type AudioSnapshot, type KeyValueStore } from '../src/audio/eventDetector';
 
-const base = (o: Partial<AudioSnapshot> = {}): AudioSnapshot => ({ sessionId: 's', screenId: 'game', roundId: 'r1', questionInstanceId: 'q1', winner: null, scoreEvents: [], comebackTeam: null, activeTestEpoch: null, testConfirmations: [], ...o });
+const base = (o: Partial<AudioSnapshot> = {}): AudioSnapshot => ({ sessionId: 's', screenId: 'game', roundId: 'r1', questionInstanceId: 'q1', winner: null, scoreEvents: [], comebackTeam: null, testLoaded: false, activeTestEpoch: null, testConfirmations: [], ...o });
 const mem = (): KeyValueStore & { m: Map<string, string> } => { const m = new Map<string, string>(); return { m, getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }; };
 const live = (d: AudioEventDetector) => d.ingest(base()); // baseline
 
@@ -45,9 +45,16 @@ test('comeback, round intro and victory transitions', () => {
   assert.deepEqual(d.ingest(base({ screenId: 'round-intro', roundId: 'r2' })), []);
   assert.deepEqual(d.ingest(base({ screenId: 'winner' })).map(c => c.cue), ['victory']);
 });
+test('test buzzer: confirmations present when the test subscription first loads are history', () => {
+  const d = new AudioEventDetector('s'); live(d);
+  const t = (epoch: string) => base({ testLoaded: true, activeTestEpoch: 'e1', testConfirmations: [{ epoch, teamId: 'B' }] });
+  assert.deepEqual(d.ingest(t('e1')), []);
+  assert.deepEqual(d.ingest(base({ testLoaded: true, activeTestEpoch: 'e1', testConfirmations: [{ epoch: 'e1', teamId: 'B' }, { epoch: 'e1', teamId: 'A' }] })).map(c => c.cue), ['teamA']);
+});
 test('test buzzer: new epoch plays again; stale epochs ignored', () => {
   const d = new AudioEventDetector('s'); live(d);
-  const t = (epoch: string, active: string | null) => base({ activeTestEpoch: active, testConfirmations: [{ epoch, teamId: 'A' }] });
+  const t = (epoch: string, active: string | null) => base({ testLoaded: true, activeTestEpoch: active, testConfirmations: [{ epoch, teamId: 'A' }] });
+  d.ingest(base({ testLoaded: true })); // test subscription baseline
   assert.deepEqual(d.ingest(t('e1', 'e1')).map(c => c.cue), ['teamA']);
   assert.deepEqual(d.ingest(t('e1', 'e1')), []);
   assert.deepEqual(d.ingest(t('e1', 'e2')), []); // stale

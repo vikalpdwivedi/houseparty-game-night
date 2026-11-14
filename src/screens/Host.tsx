@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
+import { useBuzzerTest } from '../audio/buzzerTestApi';
+import { HostBuzzerTestPanel } from '../components/BuzzerTest';
 import { ConnBadge, Gate, ScoreBar } from '../components/common';
 import { JeopardyBoard } from '../components/games';
 import { HOST_PERSONAS, publishBoard, useLiveSession, type UiSession } from '../components/liveSession';
@@ -125,6 +127,7 @@ function CreateSession({ sessionId }: { sessionId: string }) {
 
 function Live({ sid, s, bank, offline }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion>; offline: boolean }) {
   const { busy, err, run, idFor } = useRun();
+  const test = useBuzzerTest(sid);
   const [manualAward, setManualAward] = useState(false), [penalize, setPenalize] = useState(true), [dd, setDd] = useState(false);
   const m = s.match, c = s.record.control, order = m.roundOrder, cur = m.currentRoundId, idx = cur ? order.indexOf(cur) : -1;
   const round = cur ? m.rounds[cur] : null, q = m.publicQuestion, winner = s.buzz.winner, instance = m.currentQuestionInstanceId ?? '';
@@ -141,8 +144,9 @@ function Live({ sid, s, bank, offline }: { sid: string; s: UiSession; bank: Reco
   };
   const undoable = Object.values(m.scoreEvents).filter(e => e.reason !== 'undo' && !c.undone?.[e.id]).sort((a, b) => b.createdAt - a.createdAt)[0];
   const undo = () => { if (!undoable) return; const k = `undo:${undoable.id}`; run(() => score(sid, { id: idFor(k), teamId: undoable.teamId, reason: 'undo', reversesEventId: undoable.id } as ScoreAction), k); };
-  return (
-    <fieldset disabled={busy || offline} className="plain">
+  return (<>
+    <HostBuzzerTestPanel sid={sid} s={s} snap={test.snap} error={test.error} offline={offline} />
+    <fieldset disabled={busy || offline || test.active} className="plain">
       {offline && <p className="warn">Offline – controls paused until reconnected.</p>}
       {err && <p className="err">⚠ {err}</p>}
       <section className="panel"><h3>Flow</h3>
@@ -197,7 +201,7 @@ function Live({ sid, s, bank, offline }: { sid: string; s: UiSession; bank: Reco
         </> : <div className="qlist">{questions.map(x => <button key={x.id} disabled={!canPick || !!m.completedQuestionIds[x.id]} className={q?.id === x.id ? 'on' : ''} onClick={() => run(() => showQuestion(sid, x.id, dd))}>{x.prompt}</button>)}</div>}
         {!questions.length && <small>No questions for this round yet – add some in the Question Editor.</small>}
       </section>}
-    </fieldset>
+    </fieldset></>
   );
 }
 

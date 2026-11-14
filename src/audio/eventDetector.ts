@@ -20,6 +20,8 @@ export interface AudioSnapshot {
   scoreEvents: { id: string; reason: string; delta: number; teamId: TeamId }[];
   comebackTeam: TeamId | null;
   /** Only confirmations for the epoch currently active; anything else is stale and ignored. */
+  /** True once the test subscription has delivered its first authoritative snapshot. */
+  testLoaded: boolean;
   activeTestEpoch: string | null;
   testConfirmations: TestConfirmation[];
 }
@@ -32,7 +34,7 @@ export function snapshotOf(sessionId: string, rec: SessionRecord, test?: { epoch
     winner: w && w.questionInstanceId === inst ? { questionInstanceId: w.questionInstanceId, teamId: w.teamId } : null,
     scoreEvents: Object.values(s.scoreEvents ?? {}).map(e => ({ id: e.id, reason: e.reason, delta: e.delta, teamId: e.teamId })),
     comebackTeam: rec.control?.comebackTeam ?? null,
-    activeTestEpoch: test?.epoch ?? null, testConfirmations: test?.confirmations ?? [],
+    testLoaded: !!test, activeTestEpoch: test?.epoch ?? null, testConfirmations: test?.confirmations ?? [],
   };
 }
 
@@ -41,6 +43,7 @@ export interface KeyValueStore { getItem(k: string): string | null; setItem(k: s
 export class AudioEventDetector {
   private consumed = new Set<string>();
   private baselined = false;
+  private testBaselined = false;
   private prevScreen: ScreenId | null = null;
   private readonly storeKey: string;
 
@@ -50,7 +53,7 @@ export class AudioEventDetector {
   }
 
   /** Call on disconnect: the next snapshot is treated as history, not as live events. */
-  rebaseline() { this.baselined = false; }
+  rebaseline() { this.baselined = false; this.testBaselined = false; }
 
   /** Feed a committed snapshot. Returns cues to play; ids are consumed BEFORE returning. */
   ingest(snap: AudioSnapshot): AudioCue[] {
@@ -58,10 +61,14 @@ export class AudioEventDetector {
     const fresh = found.filter(c => !this.consumed.has(c.id));
     for (const c of found) this.consumed.add(c.id);
     if (fresh.length) this.persist();
+    // The test subscription loads independently of the session; its first snapshot is history too.
+    const testFirst = snap.testLoaded && !this.testBaselined;
+    if (snap.testLoaded) this.testBaselined = true;
     const first = !this.baselined;
     this.baselined = true;
     this.prevScreen = snap.screenId;
-    return first ? [] : fresh;
+    if (first) return [];
+    return testFirst ? fresh.filter(c => !c.testEpoch) : fresh;
   }
 
   private collect(snap: AudioSnapshot): AudioCue[] {
