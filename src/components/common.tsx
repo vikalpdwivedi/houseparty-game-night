@@ -7,7 +7,7 @@ export function HostPortrait({ host, size = 'md', label = true, featured = false
   if (!host) return null;
   return (
     <figure className={`portrait ${size} ${featured ? 'featured' : ''}`}>
-      <img src={host.imagePath} alt={host.displayName} />
+      <img src={host.imagePath} alt={host.displayName} onError={e => { const f = `/hosts/${host.id}.svg`; if (!e.currentTarget.src.endsWith(f)) e.currentTarget.src = f; }} />
       {featured && <span className="host-badge">HOST</span>}
       {label && <figcaption>{host.displayName}</figcaption>}
     </figure>

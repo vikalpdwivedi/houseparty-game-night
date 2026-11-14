@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { getFirebaseClients } from '../firebase/client';
 import { canUseComeback, mutateSession, subscribeSession, type SessionRecord } from '../game';
-import type { BuzzerResult, HostPersona, MatchState } from '../shared/types';
+import { portraitPath } from './visualState';
+import type { BuzzerResult, HostPersona, MatchState, TeamId } from '../shared/types';
 
 export interface BoardTile { id: string; category: string; points: number }
 export interface UiSession {
@@ -15,8 +16,10 @@ export interface UiSession {
 }
 
 /** Public placeholder caricatures (images only; swap files in public/hosts). */
+const TEAM_OF: Record<string, TeamId | undefined> = { vikalp: 'A', nikhil: 'A', dakshita: 'B', harshal: 'B' }; // sejal is the permanent host
 export const HOST_PERSONAS: HostPersona[] = ['vikalp', 'nikhil', 'dakshita', 'harshal', 'sejal'].map(id => ({
-  id, displayName: id[0].toUpperCase() + id.slice(1), imagePath: `/hosts/${id}.svg`,
+  id, displayName: id[0].toUpperCase() + id.slice(1), imagePath: portraitPath(id),
+  ...(TEAM_OF[id] ? { teamId: TEAM_OF[id] } : {}),
 }));
 
 /** Jeopardy board metadata (id/category/points only, never prompts or answers) lives in the round's public config. */
