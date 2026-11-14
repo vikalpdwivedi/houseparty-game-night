@@ -79,7 +79,7 @@ function HostConsole({ sessionId }: { sessionId: string }) {
 }
 
 function CreateSession({ sessionId }: { sessionId: string }) {
-  const [types, setTypes] = useState<string[]>(['trivia', 'photo', 'jeopardy']);
+  const [types, setTypes] = useState<string[]>(['trivia', 'photo', 'jeopardy', 'rapid']);
   const [names, setNames] = useState<Record<TeamId, string>>(DEFAULT_TEAM_NAMES);
   const [pol] = useState({ ...DEFAULT_COMEBACK, enabled: false });
   const { busy, err, run } = useRun();

@@ -3,6 +3,7 @@ import { HostPortrait } from '../common';
 import { useQuestionImage } from '../useQuestionImage';
 import type { UiSession } from '../liveSession';
 import type { TeamId } from '../../shared/types';
+import { clock, useCountdown } from '../useCountdown';
 
 /** Reusable renderer per registered gameType. Public data only — never answers. */
 export interface GameRenderer {
@@ -14,6 +15,10 @@ export interface GameRenderer {
 
 /** Rules shown on the TV before a game starts. */
 export const HOW_TO_PLAY: Record<string, { tagline: string; steps: string[] }> = {
+  rapid: {
+    tagline: 'Answer as many as you can before time runs out!',
+    steps: ['Each team gets the same countdown, one team at a time.', 'Sejal fires questions at you — answer out loud, as fast as you can.', 'Every correct answer earns points. A wrong answer just moves on — no passing to the other team.', 'The best round to catch up!'],
+  },
   jeopardy: {
     tagline: 'Pick a tile. Trust your brain.',
     steps: ['Teams take turns choosing a category and a point value from the board.', 'No buzzers — the team that chose answers out loud to Sejal.', 'Wrong answer? It passes to the other team for a second chance (usually for fewer points).', 'Every tile gets used once. The board ends when it’s cleared.'],
@@ -60,6 +65,10 @@ export const GAME_RENDERERS: Record<string, GameRenderer> = {
     media: () => <div className="photo-icon" aria-hidden>📸</div>,
     idle: () => waiting,
   },
+  rapid: {
+    media: () => null,
+    idle: s => <RapidScreen s={s} />,
+  },
   jeopardy: {
     media: s => <><QuestionImage s={s} /><HintList s={s} /></>,
     idle: s => <JeopardyBoard s={s} />,
@@ -99,6 +108,32 @@ export function JeopardyBoard({ s, onPick, compact }: { s: UiSession; onPick?: (
           );
         }))}
       </div>
+    </div>
+  );
+}
+
+/** TV view for Rapid Fire: big countdown, live tally for the team that's up, and both teams' results. */
+export function RapidScreen({ s }: { s: UiSession }) {
+  const id = s.match.currentRoundId ?? '', r = s.record.control.rapid?.[id];
+  const left = useCountdown(r);
+  if (!r) return <div className="waiting"><h2>Rapid Fire</h2></div>;
+  const cur = r.current, low = r.status === 'running' && left <= 10000, over = r.status === 'running' && left <= 0;
+  return (
+    <div className="rapid">
+      <div className="rapid-top">
+        {cur ? <span className={`chip pick-chip team-${cur}`}>{s.match.teams[cur].name} <em>{r.status === 'ready' ? 'is up next' : 'is up'}</em></span> : <span className="chip gold">Rapid Fire complete 🎉</span>}
+        <span className="jleft">{r.perCorrect} pts per correct answer</span>
+      </div>
+      {cur && <div className={`rapid-clock ${low ? 'low' : ''} ${over ? 'over' : ''} ${r.status}`} aria-live="off">
+        {over ? 'TIME!' : clock(left)}
+        {r.status === 'paused' && <small>paused</small>}{r.status === 'ready' && <small>get ready…</small>}
+      </div>}
+      {cur && r.status !== 'ready' && <div className="rapid-tally"><span className="ok">✓ {r.teams[cur].correct}</span><span className="no">✗ {r.teams[cur].wrong}</span></div>}
+      <div className="rapid-results">{(['A', 'B'] as TeamId[]).map(t => (
+        <div key={t} className={`rapid-card team-${t} ${r.teams[t].done ? 'done' : ''} ${cur === t ? 'now' : ''}`}>
+          <h3>{s.match.teams[t].name}</h3>
+          {r.teams[t].done ? <><b>+{r.teams[t].points}</b><small>{r.teams[t].correct} correct · {r.teams[t].wrong} wrong</small></> : <small>{cur === t ? 'playing' : 'waiting'}</small>}
+        </div>))}</div>
     </div>
   );
 }

@@ -393,3 +393,17 @@ button.link.danger{color:#ff9b9b;margin-top:10px}
 .hint-list{grid-template-columns:1fr 1fr;align-content:center;gap:1.2vh 1vw;flex:2}
 .hint{font-size:clamp(1rem,min(1.9vw,3.6vh),2rem);padding:1.2vh 1vw;min-height:0}
 .q-body:has(.hint-list){gap:2vw;padding:2vh 2vw}
+/* ---- Rapid Fire ---- */
+.rapid{display:flex;flex-direction:column;align-items:center;gap:1.6vh;width:100%;flex:1;min-height:0}
+.rapid-top{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:1400px}
+.rapid-clock{font-size:clamp(5rem,min(24vw,42vh),20rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 40px #87dfc955,0 6px 0 #0006;display:flex;flex-direction:column;align-items:center}
+.rapid-clock small{font-size:.14em;color:var(--mute);letter-spacing:.2em;text-transform:uppercase}
+.rapid-clock.low{color:#ff6b6b;animation:pulse .6s infinite}.rapid-clock.over{color:#ff6b6b}.rapid-clock.paused{opacity:.6}
+.rapid-tally{display:flex;gap:4vw;font-size:clamp(2rem,min(5vw,9vh),5rem);font-weight:900}.rapid-tally .ok{color:#6ee7b7}.rapid-tally .no{color:#ff8a8a}
+.rapid-results{display:flex;gap:2vw;width:100%;max-width:1100px;margin-top:auto}
+.rapid-card{flex:1;padding:1.4vh 1.6vw;border-radius:20px;background:var(--panel);border:3px solid var(--line);text-align:center}.rapid-card h3{margin:0;font-size:clamp(1rem,2vw,2rem)}
+.rapid-card.team-A.now,.rapid-card.team-A.done{border-color:var(--A)}.rapid-card.team-B.now,.rapid-card.team-B.done{border-color:var(--B)}
+.rapid-card b{display:block;font-size:clamp(1.8rem,4vw,4rem);color:var(--gold)}
+.rapid-host .tap{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rapid-host .tap button{min-height:96px;font-size:1.6rem;font-weight:900}
+.rapid-host .count{font-size:2.4rem;font-weight:900;text-align:center;margin:6px 0}.rapid-host .set{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.rapid-host .set label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mute)}.rapid-host .set input{padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--panel);width:110px}

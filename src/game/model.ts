@@ -14,6 +14,19 @@ export interface JeopardyControl {
   /** Per tile: points each team won (0 = tried, no points). */
   results?: Record<string, Partial<Record<TeamId, number>>>;
 }
+export interface RapidTeam { correct: number; wrong: number; points?: number; done?: boolean }
+/** Rapid Fire: each team gets the same timed window; Sejal reads questions aloud and taps correct/wrong. Public (no answers live here). */
+export interface RapidState {
+  seconds: number; perCorrect: number; first: TeamId;
+  /** Team currently up (null once both have played). */
+  current: TeamId | null;
+  status: 'ready' | 'running' | 'paused' | 'finished';
+  /** Server-time deadline while running. */
+  endsAt?: number;
+  /** Time left while paused. */
+  remainingMs?: number;
+  teams: Record<TeamId, RapidTeam>;
+}
 export interface SessionRecord {
   state: MatchState;
   buzzers?: Record<string, { winner?: BuzzerResult }>;
@@ -29,6 +42,8 @@ export interface SessionRecord {
     outcomes?: Record<string, string>;
     /** Turn-based Jeopardy (no buzzers). Public: only hints the host has already revealed. */
     jeopardy?: JeopardyControl;
+    /** Rapid Fire progress per round instance. */
+    rapid?: Record<string, RapidState>;
     undone?: Record<string, boolean>;
   };
 }

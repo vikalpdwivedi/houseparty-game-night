@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { JeopardyBoard } from '../components/games';
 import type { UiSession } from '../components/liveSession';
-import { backToBoard, finishQuestion, judgeJeopardy, revealAnswer, revealHint, setPicker, showQuestion, type PrivateQuestion } from '../game';
+import { setScreen, backToBoard, finishQuestion, judgeJeopardy, revealAnswer, revealHint, setPicker, showQuestion, type PrivateQuestion } from '../game';
 import type { TeamId } from '../shared/types';
 import type { useRun } from './hostShared';
 
@@ -32,6 +32,7 @@ export function JeopardyLive({ sid, s, bank, run, idFor }: { sid: string; s: UiS
       : <>
         <div className="picker-row"><span>Who picks next?</span>{(['A', 'B'] as TeamId[]).map(t =>
           <button key={t} className={picker === t ? 'on' : ''} onClick={() => picker !== t && run(() => setPicker(sid, t))}>{m.teams[t].name}</button>)}</div>
+        {m.screenId !== 'game' && <button className="big go" onClick={() => run(() => setScreen(sid, 'game'))}>📺 Show the board on the TV</button>}
         <h4 className="step-title">Tap the tile the team chose</h4>
       </>}
     <JeopardyBoard s={s} onPick={tid => bank[tid] && run(() => showQuestion(sid, tid))} />

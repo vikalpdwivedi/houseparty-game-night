@@ -9,6 +9,12 @@ export function hostGuide(s: UiSession, questionCount: number): Guide {
   const m = s.match, c = s.record.control, round = m.currentRoundId ? m.rounds[m.currentRoundId] : null, q = m.publicQuestion;
   const team = (id: 'A' | 'B') => m.teams[id].name;
   if (!round) return { tone: 'start', title: 'Choose a game to start', hint: 'Tap one of the games below. The TV will show how that game works.' };
+  if (round.gameType === 'rapid') {
+    const r = c.rapid?.[round.id];
+    if (r?.status === 'finished') return { tone: 'done', title: 'Rapid Fire is over', hint: 'Both teams have played. Finish the match when you’re ready.' };
+    if (r?.current && (r.status === 'running' || r.status === 'paused')) return { tone: 'act', title: `${team(r.current)} is answering`, hint: 'Read questions aloud and tap ✓ or ✗. Finish the turn when time is up.' };
+    return { tone: 'act', title: r?.current && (r.teams.A.done || r.teams.B.done) ? `${team(r.current)} is up next` : 'Set the time and start Rapid Fire', hint: 'Pick the time and points per answer, then press Start. Both teams get the same window.' };
+  }
   if (round.gameType === 'jeopardy' && questionCount) {
     const j = c.jeopardy ?? {}, left = s.board.tiles.filter(x => !m.completedQuestionIds[x.id]).length;
     if (!q) return left === 0 && s.board.tiles.length

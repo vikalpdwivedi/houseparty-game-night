@@ -85,6 +85,7 @@ export default function Join() {
   };
   const round = s.match.currentRoundId ? s.match.rounds[s.match.currentRoundId] : null;
   const jeo = round?.gameType === 'jeopardy' && !lobby ? s.record.control.jeopardy : undefined;
+  const rapid = round?.gameType === 'rapid' && !lobby ? s.record.control.rapid?.[round.id] : undefined;
   const turnTeam = q && jeo ? s.record.control.passedTo ?? jeo.turn : jeo?.picker;
   const showLobbyTest = lobby && !q;
   const myTest = lobbyTests.tests[uid];
@@ -97,8 +98,12 @@ export default function Join() {
         <div className="pt-info"><span className="pt-label">YOUR TEAM</span><b>{s.match.teams[team].name}</b><small>{player.displayName}</small></div>
         <ConnBadge conn={conn} />
       </header>
-      {q && !jeo ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts{s.match.rounds[q.roundId]?.gameType === 'photo' && q.prompt ? ` · find: ${q.prompt}` : ''}</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
-      {jeo ? <div className="jeo-phone">
+      {q && !jeo && !rapid ? <p className="phone-q">{q.category ? q.category + ' · ' : ''}{q.basePoints} pts{s.match.rounds[q.roundId]?.gameType === 'photo' && q.prompt ? ` · find: ${q.prompt}` : ''}</p> : lobby && <button className="link" onClick={() => setMsg('switch')}>Switch team</button>}
+      {rapid ? <div className="jeo-phone">
+        <div className="jeo-logo" aria-hidden>⏱️</div><h2>Rapid Fire!</h2>
+        <p>Look at the TV. Answer Sejal’s questions out loud — no buzzers needed.</p>
+        {rapid.current ? <p className={`jeo-turn team-${rapid.current}`}>{rapid.current === team ? 'Your team is up!' : `${s.match.teams[rapid.current].name} is up`}</p> : <p className="jeo-turn team-A">Rapid Fire complete!</p>}
+      </div> : jeo ? <div className="jeo-phone">
         <div className="jeo-logo" aria-hidden>🎯</div><h2>Jeopardy is on!</h2>
         <p>Look at the TV — no buzzers this round. Talk it over with your team and tell Sejal your answer out loud.</p>
         {turnTeam && <p className={`jeo-turn team-${turnTeam}`}>{turnTeam === team ? (q ? 'Your team is answering!' : 'Your team picks the next tile!') : (q ? `${s.match.teams[turnTeam].name} is answering` : `${s.match.teams[turnTeam].name} picks next`)}</p>}
@@ -106,7 +111,7 @@ export default function Join() {
         <button className={`buzzer lobby-test-btn ${myTest ? 'done' : ''}`} disabled={lobbySending || offline} onClick={pressLobby}>{lobbySending ? 'SENDING…' : offline ? 'RECONNECTING…' : myTest ? <>✔ THE TV HEARD YOU!<small>Tap to test again</small></> : <>TEST MY BUZZER<small>Tap — the TV will play your team’s sound</small></>}</button>
       </div> :
       <div className="buzzer-wrap"><button className={`buzzer ${status}`} disabled={status !== 'ready'} onClick={press} aria-live="polite">{label}</button></div>}
-      {msg && !jeo && <p className="err">{msg}</p>}
+      {msg && !jeo && !rapid && <p className="err">{msg}</p>}
       <div className="phone-scores">{(['A', 'B'] as TeamId[]).map(id => <div key={id} className={`ps team-${id} ${id === team ? 'me' : ''}`}><span>{s.match.teams[id].name}{id === team && <em>YOU</em>}</span><b>{s.match.teams[id].score}</b></div>)}</div>
     </main>
   );

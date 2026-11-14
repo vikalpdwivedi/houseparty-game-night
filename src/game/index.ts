@@ -7,3 +7,4 @@ export * from '../firebase/auth';
 export * from './buzzerTest';
 export * from './lobbyTest';
 export * from './jeopardy';
+export * from './rapid';

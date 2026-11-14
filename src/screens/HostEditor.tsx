@@ -86,8 +86,9 @@ export function HostEditor({ sid, s, bank }: { sid: string; s: UiSession; bank: 
       {err && <p className="err">⚠ {err}</p>}
       {saved && <p className="saved" role="status">{saved}</p>}
 
+      {type === 'rapid' && <p className="hint">Rapid Fire needs no questions here — Sejal reads them aloud. Set the time and points on the “Run the game” tab.</p>}
       {type === 'jeopardy' && <JeopardyEditor sid={sid} roundId={roundId} bank={bank} />}
-      {type !== 'jeopardy' && !editing && <>
+      {type !== 'jeopardy' && type !== 'rapid' && !editing && <>
         <div className="qcards">{list.map(x => (
           <button key={x.id} className="qcard" onClick={() => { setEditing(x); setProblem(null); }}>
             {(x.imageData ?? x.imageUrl) && <img src={x.imageData ?? x.imageUrl} alt="" />}
@@ -98,7 +99,7 @@ export function HostEditor({ sid, s, bank }: { sid: string; s: UiSession; bank: 
         <button className="big go" onClick={() => { setEditing(blank()); setProblem(null); }}>＋ Add a question to {round?.title}</button>
       </>}
 
-      {type !== 'jeopardy' && editing && <div className="editor">
+      {type !== 'jeopardy' && type !== 'rapid' && editing && <div className="editor">
         <h4>{isNew ? 'New question' : 'Edit question'} · {round?.title}</h4>
         {type === 'trivia' && <div className="field"><span>Which host is this question about?</span>
           <div className="host-pick">{HOST_PERSONAS.map(h => <button key={h.id} type="button" className={editing.subjectHostId === h.id ? 'on' : ''} onClick={() => set({ subjectHostId: h.id })}><img src={h.imagePath} alt="" />{h.displayName}</button>)}</div></div>}
@@ -119,7 +120,7 @@ export function HostEditor({ sid, s, bank }: { sid: string; s: UiSession; bank: 
         {!isNew && <button className="link danger" disabled={busy} onClick={() => confirm('Delete this question? This cannot be undone.') && run(async () => { await deleteQuestion(sid, editing.id); setEditing(null); })}>Delete this question</button>}
       </div>}
 
-      {type !== 'jeopardy' && <details className="more"><summary>Import many questions from a spreadsheet <small>(advanced)</small></summary>
+      {type !== 'jeopardy' && type !== 'rapid' && <details className="more"><summary>Import many questions from a spreadsheet <small>(advanced)</small></summary>
         <p className="hint">Paste CSV with the header <code>id,roundId,prompt,answer,basePoints[,category,imageUrl,subjectHostId]</code>. This game’s roundId is <code>{roundId}</code>.</p>
         <div className="row"><select value={fmt} onChange={e => setFmt(e.target.value as 'json' | 'csv')}><option value="csv">CSV</option><option value="json">JSON</option></select>
           <button disabled={busy || !src.trim()} onClick={() => run(async () => { setSaved(`Imported ${await importQuestions(sid, src, fmt)} questions ✔`); setSrc(''); })}>Import</button></div>
