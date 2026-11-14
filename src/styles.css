@@ -396,7 +396,7 @@ button.link.danger{color:#ff9b9b;margin-top:10px}
 /* ---- Rapid Fire ---- */
 .rapid{display:flex;flex-direction:column;align-items:center;gap:1.6vh;width:100%;flex:1;min-height:0}
 .rapid-top{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;max-width:1400px}
-.rapid-clock{font-size:clamp(5rem,min(24vw,42vh),20rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 40px #87dfc955,0 6px 0 #0006;display:flex;flex-direction:column;align-items:center}
+.rapid-clock{font-size:clamp(4rem,min(20vw,32vh),16rem);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 40px #87dfc955,0 6px 0 #0006;display:flex;flex-direction:column;align-items:center}
 .rapid-clock small{font-size:.14em;color:var(--mute);letter-spacing:.2em;text-transform:uppercase}
 .rapid-clock.low{color:#ff6b6b;animation:pulse .6s infinite}.rapid-clock.over{color:#ff6b6b}.rapid-clock.paused{opacity:.6}
 .rapid-tally{display:flex;gap:4vw;font-size:clamp(2rem,min(5vw,9vh),5rem);font-weight:900}.rapid-tally .ok{color:#6ee7b7}.rapid-tally .no{color:#ff8a8a}
@@ -407,3 +407,7 @@ button.link.danger{color:#ff9b9b;margin-top:10px}
 .rapid-host .tap{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rapid-host .tap button{min-height:96px;font-size:1.6rem;font-weight:900}
 .rapid-host .count{font-size:2.4rem;font-weight:900;text-align:center;margin:6px 0}.rapid-host .set{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
 .rapid-host .set label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mute)}.rapid-host .set input{padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--panel);width:110px}
+
+.rapid{padding-bottom:2vh;justify-content:center}.rapid-pills{display:flex;gap:1.2vw;flex-wrap:wrap;justify-content:center}
+.rapid-pill{background:var(--A);color:#190812}.rapid-pill.team-B{background:var(--B);color:#031a24}.rapid-pill b{font-size:1.1em}.rapid-pill small{color:inherit;opacity:.75}
+.rapid-pills .rapid-pill{font-size:clamp(1.1rem,2.4vw,2.8rem);padding:.5em 1.2em}

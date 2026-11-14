@@ -124,16 +124,13 @@ export function RapidScreen({ s }: { s: UiSession }) {
         {cur ? <span className={`chip pick-chip team-${cur}`}>{s.match.teams[cur].name} <em>{r.status === 'ready' ? 'is up next' : 'is up'}</em></span> : <span className="chip gold">Rapid Fire complete 🎉</span>}
         <span className="jleft">{r.perCorrect} pts per correct answer</span>
       </div>
+      {(r.teams.A.done || r.teams.B.done) && <div className="rapid-pills">{(['A', 'B'] as TeamId[]).filter(t => r.teams[t].done).map(t =>
+        <span key={t} className={`chip rapid-pill team-${t}`}>{s.match.teams[t].name}: <b>+{r.teams[t].points}</b> <small>({r.teams[t].correct} ✓ · {r.teams[t].wrong} ✗)</small></span>)}</div>}
       {cur && <div className={`rapid-clock ${low ? 'low' : ''} ${over ? 'over' : ''} ${r.status}`} aria-live="off">
         {over ? 'TIME!' : clock(left)}
         {r.status === 'paused' && <small>paused</small>}{r.status === 'ready' && <small>get ready…</small>}
       </div>}
       {cur && r.status !== 'ready' && <div className="rapid-tally"><span className="ok">✓ {r.teams[cur].correct}</span><span className="no">✗ {r.teams[cur].wrong}</span></div>}
-      <div className="rapid-results">{(['A', 'B'] as TeamId[]).map(t => (
-        <div key={t} className={`rapid-card team-${t} ${r.teams[t].done ? 'done' : ''} ${cur === t ? 'now' : ''}`}>
-          <h3>{s.match.teams[t].name}</h3>
-          {r.teams[t].done ? <><b>+{r.teams[t].points}</b><small>{r.teams[t].correct} correct · {r.teams[t].wrong} wrong</small></> : <small>{cur === t ? 'playing' : 'waiting'}</small>}
-        </div>))}</div>
     </div>
   );
 }
