@@ -180,5 +180,25 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 .join-url{max-width:100%}
 /* landing: full, uncropped welcome image above the form (never behind it) */
 .landing{gap:2vh;padding-top:3vh;padding-bottom:3vh;justify-content:flex-start}
-.landing-bg{display:block;width:min(100%,calc(44vh*16/9));aspect-ratio:16/9;object-fit:contain;border-radius:20px;box-shadow:0 10px 40px #000a;border:3px solid var(--line);background:#161b33}
+.landing-bg{display:block;width:min(100%,calc(62vh*16/9));aspect-ratio:16/9;object-fit:contain;border-radius:20px;box-shadow:0 10px 40px #000a;border:3px solid var(--line);background:#161b33}
 .landing h1{font-size:clamp(1.8rem,min(5vw,6vh),3.4rem)}
+
+/* ---- Party backdrop (TV, players, landing; not host) ---- */
+.party-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;
+  background:radial-gradient(900px 600px at 12% 8%,#ff2d95aa,transparent 60%),radial-gradient(800px 600px at 92% 12%,#7c3aedcc,transparent 62%),radial-gradient(900px 700px at 85% 100%,#00c2ffaa,transparent 60%),radial-gradient(700px 500px at 5% 95%,#ffb703aa,transparent 60%),linear-gradient(160deg,#2b0a55,#3a0b5e 40%,#10206b 100%)}
+.party-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0d102066,#0d102099)}
+.party-beams{position:absolute;left:50%;top:50%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;opacity:.22;
+  background:repeating-conic-gradient(from 0deg,#ffffffcc 0 6deg,transparent 6deg 30deg);animation:spin 90s linear infinite;
+  -webkit-mask-image:radial-gradient(circle,#000 0,transparent 45%);mask-image:radial-gradient(circle,#000 0,transparent 45%)}
+.party-dots{position:absolute;inset:0;opacity:.14;background-image:radial-gradient(#fff 1.5px,transparent 1.6px);background-size:34px 34px}
+.pshape{position:absolute;width:var(--s);height:var(--s);opacity:.55;animation:pdrift ease-in-out infinite;z-index:1}
+.pshape.dot{border-radius:50%;background:var(--c)}
+.pshape.ring{border-radius:50%;border:calc(var(--s)/7) solid var(--c)}
+.pshape.bar{height:calc(var(--s)/4);border-radius:99px;background:var(--c)}
+.pshape.tri{background:var(--c);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.pshape.star{background:var(--c);clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+@keyframes pdrift{0%,100%{transform:translate(0,0) rotate(0)}50%{transform:translate(14px,-26px) rotate(40deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.party-beams,.pshape{animation:none!important}}
+@media (max-width:700px){.pshape{opacity:.4}.party-beams{opacity:.14}}
+body:has(.party-bg){background:none}
