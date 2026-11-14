@@ -416,3 +416,13 @@ button.link.danger{color:#ff9b9b;margin-top:10px}
 .rapid-tally{font-size:clamp(1.4rem,min(3vw,5.5vh),3rem)}
 .rapid-now{margin:8px 0}
 .bank-list{display:grid;gap:4px;margin:10px 0;max-height:40vh;overflow:auto}.bank-list li{list-style:none;display:grid;grid-template-columns:2.2em 1fr 1fr;gap:8px;padding:6px 8px;border-radius:8px;background:#141a31;font-size:.9rem}.bank-list li b{color:var(--gold)}.bank-list li span:last-child{color:#6ee7b7}
+/* Meet the teams: everything (art, hosts, player chips) must fit inside the card, above the score bar */
+.scene.center:has(.teams-grid.big){gap:1vh;justify-content:flex-start}
+.scene.center:has(.teams-grid.big) h1{font-size:clamp(2rem,6.5vh,4.2rem)}
+.teams-grid.big{flex:1;min-height:0;align-items:stretch}
+.teams-grid.big .team-card{gap:.8vh;padding:1vh 1vw;justify-content:flex-start}
+.teams-grid.big .team-art{max-height:min(22vh,100%);width:auto;max-width:100%;flex:0 1 auto;min-height:0}
+.teams-grid.big .team-card h2{font-size:clamp(1.2rem,min(2.2vw,4vh),2.4rem)}
+.teams-grid.big .host-strip{padding:.6vh .8vw .3vh;gap:.8vw}
+.teams-grid.big .portrait.sm img{width:clamp(44px,6.5vh,80px)}
+.teams-grid.big .chips{gap:.6vh .8vw}

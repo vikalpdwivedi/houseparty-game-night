@@ -80,7 +80,7 @@ function Lobby({ s, sessionId }: { s: UiSession; sessionId: string }) {
   );
 }
 
-function TeamReveal({ s }: { s: UiSession }) {
+export function TeamReveal({ s }: { s: UiSession }) {
   return (
     <section className="scene center">
       <h1>Meet the <em>teams</em></h1>
