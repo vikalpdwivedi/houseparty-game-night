@@ -69,6 +69,7 @@ export default function Host() {
 function HostConsole({ sessionId }: { sessionId: string }) {
   const { state: s, error, conn } = useLiveSession(sessionId);
   const [tab, setTab] = useState<'live' | 'teams' | 'editor'>('live');
+  const test = useBuzzerTest(sessionId);
   const [bank, setBank] = useState<Record<string, PrivateQuestion>>({});
   const [bankErr, setBankErr] = useState<string | null>(null);
   useEffect(() => {
@@ -87,8 +88,8 @@ function HostConsole({ sessionId }: { sessionId: string }) {
       {error && <p className="warn">Connection problem: {error}</p>}
       {bankErr && <p className="warn">Question bank unavailable: {bankErr}</p>}
       <nav className="tabs">{(['live', 'teams', 'editor'] as const).map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t === 'live' ? 'Live' : t === 'teams' ? 'Teams & Score' : 'Question Editor'}</button>)}</nav>
-      {tab === 'live' && <Live sid={sessionId} s={s} bank={bank} offline={conn !== 'live'} />}
-      {tab === 'teams' && <Teams sid={sessionId} s={s} />}
+      {tab === 'live' && <Live sid={sessionId} s={s} bank={bank} offline={conn !== 'live'} test={test} />}
+      {tab === 'teams' && <Teams sid={sessionId} s={s} testActive={test.active} />}
       {tab === 'editor' && <Editor sid={sessionId} s={s} bank={bank} />}
     </main>
   );
@@ -125,9 +126,8 @@ function CreateSession({ sessionId }: { sessionId: string }) {
   );
 }
 
-function Live({ sid, s, bank, offline }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion>; offline: boolean }) {
+function Live({ sid, s, bank, offline, test }: { sid: string; s: UiSession; bank: Record<string, PrivateQuestion>; offline: boolean; test: ReturnType<typeof useBuzzerTest> }) {
   const { busy, err, run, idFor } = useRun();
-  const test = useBuzzerTest(sid);
   const [manualAward, setManualAward] = useState(false), [penalize, setPenalize] = useState(true), [dd, setDd] = useState(false);
   const m = s.match, c = s.record.control, order = m.roundOrder, cur = m.currentRoundId, idx = cur ? order.indexOf(cur) : -1;
   const round = cur ? m.rounds[cur] : null, q = m.publicQuestion, winner = s.buzz.winner, instance = m.currentQuestionInstanceId ?? '';
@@ -205,12 +205,13 @@ function Live({ sid, s, bank, offline }: { sid: string; s: UiSession; bank: Reco
   );
 }
 
-function Teams({ sid, s }: { sid: string; s: UiSession }) {
+function Teams({ sid, s, testActive }: { sid: string; s: UiSession; testActive: boolean }) {
   const { busy, err, run, idFor } = useRun();
   const [delta, setDelta] = useState(100);
   const players = Object.values(s.match.players);
   return (
-    <fieldset disabled={busy} className="plain">
+    <fieldset disabled={busy || testActive} className="plain">
+      {testActive && <p className="warn">Buzzer test is active – rosters and scoring are paused. Finish the test on the Live tab.</p>}
       {err && <p className="err">⚠ {err}</p>}
       <section className="panel"><h3>Rosters &amp; host personas</h3>
         <div className="two">{TEAMS.map(t => <div key={t}>
