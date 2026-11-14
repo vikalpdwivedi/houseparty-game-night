@@ -1,6 +1,8 @@
+import { ref, remove, set } from 'firebase/database';
 import type { TeamId } from '../shared/types';
+import { getFirebaseClients } from '../firebase/client';
 import { requireHost } from '../firebase/auth';
-import { type SessionRecord } from './model';
+import { key, type SessionRecord } from './model';
 import { loadQuestion, type PrivateQuestion } from './questions';
 import { applyScore, type ScoreAction } from './scoring';
 import { loadSession, mutateSession } from './session';
@@ -50,3 +52,19 @@ export async function revealHint(session: string) {
 }
 export function backToBoard(session: string) { return mutateSession(session, applyBackToBoard); }
 export function setPicker(session: string, team: TeamId) { return mutateSession(session, r => applySetPicker(r, team)); }
+
+// ---- Board column names: host-only, so columns without questions yet keep their names ----
+export const JEOPARDY_COLUMNS = 5;
+export const jeopardyColumnsKey = (roundId: string) => `jcols_${key(roundId)}`;
+export function savedColumnNames(bank: Record<string, unknown>, roundId: string): string[] {
+  const names = (bank[jeopardyColumnsKey(roundId)] as { names?: unknown } | undefined)?.names;
+  return Array.from({ length: JEOPARDY_COLUMNS }, (_, i) => (Array.isArray(names) && typeof names[i] === 'string' ? names[i] : ''));
+}
+/** Saved names win; a column the host has typed but not saved yet keeps what they typed. */
+export const mergeColumnNames = (saved: string[], local: string[]) => saved.map((s, i) => s || local[i] || '');
+export async function saveJeopardyColumns(session: string, roundId: string, names: string[]) {
+  await requireHost();
+  const clean = Array.from({ length: JEOPARDY_COLUMNS }, (_, i) => (names[i] ?? '').trim().slice(0, 40));
+  const target = ref(getFirebaseClients().db, `privateQuestions/${key(session)}/${jeopardyColumnsKey(roundId)}`);
+  return clean.some(Boolean) ? set(target, { names: clean }) : remove(target);
+}

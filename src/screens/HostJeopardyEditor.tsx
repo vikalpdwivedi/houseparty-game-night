@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteQuestion, saveQuestion, type PrivateQuestion } from '../game';
+import { deleteQuestion, mergeColumnNames, saveJeopardyColumns, saveQuestion, savedColumnNames, type PrivateQuestion } from '../game';
 import { PicturePicker } from './HostEditor';
 import { useRun } from './hostShared';
 
@@ -17,10 +17,12 @@ export function JeopardyEditor({ sid, roundId, bank }: { sid: string; roundId: s
   const { busy, err, run } = useRun();
   const mine = Object.values(bank).filter(x => x.roundId === roundId);
   const at = (col: number, points: number) => bank[tileId(roundId, col, points)];
-  const savedNames = Array.from({ length: COLS }, (_, c) => mine.find(x => x.col === c)?.category ?? '');
+  const stored = savedColumnNames(bank, roundId);
+  const savedNames = Array.from({ length: COLS }, (_, c) => mine.find(x => x.col === c)?.category ?? stored[c]);
   const [names, setNames] = useState<string[]>(savedNames);
   const savedKey = savedNames.join('|');
-  useEffect(() => { setNames(savedNames); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [savedKey, roundId]);
+  useEffect(() => { setNames(prev => mergeColumnNames(savedNames, prev)); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [savedKey, roundId]);
+  const persist = (next: string[]) => saveJeopardyColumns(sid, roundId, next);
   const [cell, setCell] = useState<{ col: number; points: number } | null>(null);
   const [draft, setDraft] = useState<PrivateQuestion | null>(null);
   const [problem, setProblem] = useState<string | null>(null), [saved, setSaved] = useState<string | null>(null);
@@ -36,9 +38,12 @@ export function JeopardyEditor({ sid, roundId, bank }: { sid: string; roundId: s
     const name = names[col].trim();
     if (name === savedNames[col]) return;
     const inCol = mine.filter(x => x.col === col);
-    if (name && inCol.length) run(async () => { await Promise.all(inCol.map(x => saveQuestion(sid, { ...x, category: name }))); flash('Category renamed ✔'); });
+    run(async () => {
+      await persist(names);
+      if (name && inCol.length) { await Promise.all(inCol.map(x => saveQuestion(sid, { ...x, category: name }))); flash('Category renamed ✔'); }
+    });
   };
-  const fillStarters = () => setNames(n => n.map((v, i) => v.trim() || STARTERS[i]));
+  const fillStarters = () => { const next = names.map((v, i) => v.trim() || STARTERS[i]); setNames(next); run(() => persist(next)); };
   const set = (p: Partial<PrivateQuestion>) => draft && setDraft({ ...draft, ...p });
   const save = () => {
     if (!draft) return;

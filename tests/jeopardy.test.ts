@@ -65,3 +65,13 @@ test('validateQuestion rejects bad hints and kinds', () => {
   assert.throws(() => q('bad', 100, { hints: [1] }), /Invalid hints/);
   assert.equal(q('ok', 100, { hints: ['a', ' ', 'b'] }).hints!.length, 2);
 });
+
+import { mergeColumnNames, savedColumnNames } from '../src/game';
+test('column names without questions survive saving a tile and reloading', () => {
+  const bank = { jcols_r: { names: ['Flags', 'Memes', 'Characters', 'Cartoons', ''] } };
+  assert.deepEqual(savedColumnNames(bank, 'r'), ['Flags', 'Memes', 'Characters', 'Cartoons', '']);
+  assert.deepEqual(savedColumnNames({}, 'r'), ['', '', '', '', '']);
+  // after one tile is saved, only column 0 has a question-backed name; the others must not blank out
+  assert.deepEqual(mergeColumnNames(['Flags', '', '', '', ''], ['Flags', 'Memes', 'Characters', 'Cartoons', 'Movies']), ['Flags', 'Memes', 'Characters', 'Cartoons', 'Movies']);
+  assert.deepEqual(mergeColumnNames(['Flags!', '', '', '', ''], ['Flags', '', '', '', '']), ['Flags!', '', '', '', '']);
+});
