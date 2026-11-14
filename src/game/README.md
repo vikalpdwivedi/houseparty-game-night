@@ -78,8 +78,16 @@ sent or queued when connectivity drops: it may commit on reconnect if the same
 test remains active. Subscribe to recover authoritative state. Reset, stop and
 round start reject any queued submission that reaches the server afterward.
 A commit serialized before shutdown is valid history but cannot alter gameplay.
-Subscriptions first clear confirmations when the descriptor changes, then load
-the selected epoch; ignore `confirmed` for success UI whenever `active` is false.
+Subscription loading does not emit a snapshot: initialize the UI as loading until
+its first callback. An empty `confirmed` object means Firebase delivered an empty
+set for that epoch, or the session has no descriptor. The API signature is unchanged.
+The listener stays attached across unrelated session updates and stop for the same
+epoch. Stop immediately emits `active: false` with the loaded confirmations. Reset
+switches listeners, waits for the new epoch's data, and never emits old confirmations
+under the new epoch. Identical snapshots, including unchanged reconnect data, are
+suppressed. Initial snapshots and reconnect recovery describe stored state; they
+are not new buzz events and must not independently trigger historical sounds.
+Ignore `confirmed` for success UI whenever `active` is false.
 Dispose subscriptions on unmount. There is no sound playback in this backend.
 
 The DB-parameter helpers (`commitTestBuzz`, `subscribeBuzzerTestDatabase`) and pure
@@ -101,3 +109,14 @@ permissions, scoring, comeback and multi-round recovery tests also passed.
 bundle-size and mixed static/dynamic Firebase import warnings remain. No production
 Firebase data, TESTPARTY, deployment, UI or frozen shared contract was modified.
 Physical-phone/audio integration remains for the UI workstream.
+
+### PR #5 subscription review verification
+
+Re-ran `npm run test:emulator`: 23 passed, 0 failed, 0 skipped. Three additional
+regressions verify first-subscription stored data without placeholder empties,
+unchanged-epoch session updates and stop without confirmation loss, populated/empty
+reset epochs, and unchanged/changed confirmation recovery after reconnect. Existing
+security, score, question, normal buzzer, comeback and multi-round tests still pass.
+Re-ran `npm run build` successfully with the same isolated demo configuration;
+existing bundle/import warnings remain. The Claude handoff above defines loading
+without adding fields or changing the agreed signatures.
