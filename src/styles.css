@@ -165,3 +165,11 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 @keyframes bounce{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
 @keyframes shake{0%{opacity:0;transform:scale(.9)}30%{opacity:1;transform:translateX(-10px)}50%{transform:translateX(8px)}70%{transform:translateX(-5px)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.float-icon,.team-art,.think-icon,.result-art,.victory-art,.host-pose{animation:none!important}}
+
+.welcome-scene:not(:has(.welcome-bg)){display:flex;align-items:center;justify-content:center}
+.welcome-scene:not(:has(.welcome-bg)) .welcome-copy{position:static;max-width:none;text-align:center;background:none;backdrop-filter:none}
+.special-row{display:flex;align-items:center;gap:1.2vw;justify-content:center}
+.special-banner{height:min(9vh,90px);object-fit:contain}
+.chip.team-A{background:var(--A);color:#190812}.chip.team-B{background:var(--B);color:#031a24}
+.winner-portraits{display:flex;gap:3vw}
+.result-row .host-strip{flex:none}

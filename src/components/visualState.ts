@@ -1,5 +1,6 @@
 /** Pure helpers that choose visual-asset states from the live Firebase match state. No JSX so they can be unit tested. */
-import type { MatchState, ScoreEvent, TeamId } from '../shared/types';
+import { GAME_REGISTRY } from '../shared/gameRegistry';
+import type { MatchState, ScoreEvent, Team, TeamId } from '../shared/types';
 
 export const ASSET_BASE = '/assets/houseparty-v2';
 export const asset = (path: string) => `${ASSET_BASE}/${path}`;
@@ -23,6 +24,7 @@ export const GAME_BANNER: Record<string, string> = {
   flags: asset('ui/game_types/flags_banner.webp'),
 };
 export const COMEBACK_BANNER = asset('ui/game_types/comeback_banner.webp');
+export const DAILY_DOUBLE_BANNER = asset('ui/game_types/daily_double_banner.webp');
 
 /** Final outcome from team scores. Tie => null winner. Never assumes a team. */
 export function matchOutcome(m: Pick<MatchState, 'teams'>): { tie: boolean; winner: TeamId | null } {
@@ -49,4 +51,38 @@ export function questionArt(m: Pick<MatchState, 'scoreEvents' | 'currentQuestion
   if (winnerTeam) return { kind: 'buzzed', teamId: winnerTeam };
   if (m.publicQuestion && canBuzz && (m.phase === 'question' || m.phase === 'buzzing')) return { kind: 'waiting' };
   return { kind: 'none' };
+}
+
+/** SVG used when a portrait WebP cannot load. */
+export const portraitFallback = (personaId: string) => `/hosts/${personaId}.svg`;
+
+/** The fixed team illustrations depict exactly these people. */
+export const ART_MEMBERS: Record<TeamId, string[]> = { A: ['vikalp', 'nikhil'], B: ['dakshita', 'harshal'] };
+/** True only when the session's assigned host personas for the team are exactly the people drawn in the art. Unassigned = unverifiable = false. */
+export function teamArtMatches(team: Pick<Team, 'id' | 'hostPersonaIds'>): boolean {
+  const have = new Set(team.hostPersonaIds ?? []), want = ART_MEMBERS[team.id];
+  return have.size === want.length && want.every(id => have.has(id));
+}
+export const bothTeamArtsMatch = (m: Pick<MatchState, 'teams'>) => teamArtMatches(m.teams.A) && teamArtMatches(m.teams.B);
+
+/** Titles baked into each game-type banner image. */
+const BANNER_TITLE: Record<string, string> = { trivia: 'know your hosts', jeopardy: 'jeopardy', flags: 'fun with flags' };
+const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+/** Banner only when its embedded title equals the live round title; custom or numbered titles get HTML only. */
+export function bannerForRound(round: { gameType: string; title: string } | null | undefined): string | undefined {
+  if (!round) return undefined;
+  return BANNER_TITLE[round.gameType] && norm(round.title) === BANNER_TITLE[round.gameType] ? GAME_BANNER[round.gameType] : undefined;
+}
+
+export type SpecialBanner = { kind: 'comeback'; teamId: TeamId } | { kind: 'dailyDouble' } | null;
+/** Comeback / Daily Double come only from actual session control state, never inferred from points, category or scores. */
+export function specialBanner(
+  control: { comebackTeam?: TeamId; dailyDouble?: boolean } | undefined,
+  m: Pick<MatchState, 'rounds' | 'currentRoundId' | 'comebackUsed' | 'publicQuestion'>,
+): SpecialBanner {
+  const round = m.currentRoundId ? m.rounds[m.currentRoundId] : null;
+  const t = control?.comebackTeam;
+  if (t && round && GAME_REGISTRY[round.gameType]?.canUseComeback && !m.comebackUsed?.[t]) return { kind: 'comeback', teamId: t };
+  if (control?.dailyDouble === true && m.publicQuestion && !t) return { kind: 'dailyDouble' };
+  return null;
 }

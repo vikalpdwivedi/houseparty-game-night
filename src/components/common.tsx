@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { HostPersona, TeamId } from '../shared/types';
+import { portraitFallback } from './visualState';
 import type { Conn, UiSession } from './liveSession';
 
 export function HostPortrait({ host, size = 'md', label = true, featured = false }: { host?: HostPersona; size?: 'sm' | 'md' | 'lg'; label?: boolean; featured?: boolean }) {
   if (!host) return null;
   return (
     <figure className={`portrait ${size} ${featured ? 'featured' : ''}`}>
-      <img src={host.imagePath} alt={host.displayName} onError={e => { const f = `/hosts/${host.id}.svg`; if (!e.currentTarget.src.endsWith(f)) e.currentTarget.src = f; }} />
+      <img src={host.imagePath} alt={host.displayName} onError={e => { const f = portraitFallback(host.id); if (!e.currentTarget.src.endsWith(f)) e.currentTarget.src = f; }} />
       {featured && <span className="host-badge">HOST</span>}
       {label && <figcaption>{host.displayName}</figcaption>}
     </figure>
