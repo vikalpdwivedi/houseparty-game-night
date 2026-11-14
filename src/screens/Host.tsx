@@ -219,6 +219,7 @@ function Teams({ sid, s, testActive }: { sid: string; s: UiSession; testActive: 
           <ul>{players.filter(p => p.teamId === t).map(p => <li key={p.uid}>{p.displayName} <button onClick={() => run(() => mutateSession(sid, r => { r.state.players[p.uid].teamId = t === 'A' ? 'B' : 'A'; }))}>move →</button></li>)}</ul>
           <div className="row">{HOST_PERSONAS.map(h => { const on = s.match.teams[t].hostPersonaIds.includes(h.id); return <label key={h.id} className="check"><input type="checkbox" checked={on} onChange={() => run(() => mutateSession(sid, r => { const l = r.state.teams[t].hostPersonaIds; r.state.teams[t].hostPersonaIds = on ? l.filter(x => x !== h.id) : [...l, h.id]; }))} />{h.displayName}</label>; })}</div>
         </div>)}</div>
+        <small>Team artwork on the TV shows only when Team A = Vikalp + Nikhil and Team B = Dakshita + Harshal; otherwise assigned portraits are shown instead.</small>
         {!players.length && <small>No players yet – have phones open /join/{sid}.</small>}
       </section>
       <section className="panel"><h3>Manual score adjustment</h3>

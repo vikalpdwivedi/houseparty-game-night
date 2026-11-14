@@ -135,3 +135,41 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 .hint { opacity: .8; font-size: .9em; }
 @keyframes test-pop { from { transform: scale(.94); } to { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .test-team.confirmed { animation: none; } }
+
+/* ---- Visual assets v2 ---- */
+.portrait img{background:radial-gradient(circle at 50% 35%,#2e3766,#161b33);aspect-ratio:1;object-fit:contain}
+.portrait.sm img{border-radius:50%}.portrait.featured img{border-radius:50%}
+.welcome-scene{position:relative;display:block;overflow:hidden;border-radius:2vh}
+.welcome-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
+.welcome-copy{position:absolute;top:9vh;left:2vw;max-width:34vw;text-align:left;background:#0d1020b3;padding:1.6vh 1.6vw;border-radius:2vh;backdrop-filter:blur(6px)}
+.welcome-copy h1{font-size:clamp(1.6rem,min(3.4vw,6vh),3.6rem)}.welcome-copy p{margin:.5vh 0 0;font-size:clamp(.9rem,1.4vw,1.5rem)}
+.welcome-icons{position:absolute;right:2vw;bottom:2vh;display:flex;gap:1.2vw}
+.float-icon{height:9vh;width:9vh;object-fit:contain;filter:drop-shadow(0 4px 8px #0008);animation:bob 2.6s ease-in-out infinite}
+.welcome-icons span:nth-child(2) .float-icon{animation-name:wiggle}
+.team-art{width:100%;max-height:30vh;object-fit:contain;animation:bob 3.4s ease-in-out infinite}
+.team-card.team-B .team-art{animation-delay:.6s}
+.teams-grid.big .team-card{padding-top:1vh}
+.round-intro .host-pose{height:38vh;object-fit:contain;filter:drop-shadow(0 8px 14px #0008)}
+.game-banner{max-width:min(46vw,640px);max-height:14vh;object-fit:contain}
+.think-corner{position:relative;flex:none;align-self:flex-end;height:min(34vh,300px);aspect-ratio:3/4;pointer-events:none}
+.think-pose{height:100%;width:100%;object-fit:contain;opacity:.95}
+.think-icon{position:absolute;top:0;right:-6%;width:34%;animation:bob 2.2s ease-in-out infinite}
+.result-row{flex:none;display:flex;align-items:center;justify-content:center;gap:2vw;align-self:center}
+.result-art{height:min(24vh,260px);max-width:34vw;object-fit:contain;filter:drop-shadow(0 6px 12px #0009)}
+.result-art.bounce{animation:bounce .6s ease both}.result-art.shake{animation:shake .6s ease both}
+.winner-banner.result small{font-weight:800}
+.victory-art{height:min(46vh,520px);max-width:70vw;object-fit:contain;filter:drop-shadow(0 10px 20px #000a)}
+.winner-scene .scorebar{width:min(1100px,100%)}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes wiggle{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes bounce{0%{transform:scale(.8);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes shake{0%{opacity:0;transform:scale(.9)}30%{opacity:1;transform:translateX(-10px)}50%{transform:translateX(8px)}70%{transform:translateX(-5px)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.float-icon,.team-art,.think-icon,.result-art,.victory-art,.host-pose{animation:none!important}}
+
+.welcome-scene:not(:has(.welcome-bg)){display:flex;align-items:center;justify-content:center}
+.welcome-scene:not(:has(.welcome-bg)) .welcome-copy{position:static;max-width:none;text-align:center;background:none;backdrop-filter:none}
+.special-row{display:flex;align-items:center;gap:1.2vw;justify-content:center}
+.special-banner{height:min(9vh,90px);object-fit:contain}
+.chip.team-A{background:var(--A);color:#190812}.chip.team-B{background:var(--B);color:#031a24}
+.winner-portraits{display:flex;gap:3vw}
+.result-row .host-strip{flex:none}
