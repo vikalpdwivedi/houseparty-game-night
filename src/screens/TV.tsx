@@ -1,4 +1,6 @@
 import { useParams } from 'react-router-dom';
+import { useTvAudioEvents } from '../audio/useTvAudio';
+import { AudioControls } from '../components/AudioControls';
 import { ConnBadge, Confetti, Gate, HostPortrait, JoinPanel, PlayerChip, ScoreBar } from '../components/common';
 import { GAME_RENDERERS } from '../components/games';
 import { useLiveSession, type UiSession } from '../components/liveSession';
@@ -107,10 +109,12 @@ function Winner({ s }: { s: UiSession }) {
 export default function TV() {
   const { sessionId = '' } = useParams();
   const { state: s, error, conn } = useLiveSession(sessionId);
+  useTvAudioEvents(sessionId, s, conn);
   if (!s) return <main className="tv"><Gate state={s} error={error} /></main>;
   const screen = s.match.screenId;
   return (
     <main className="tv">
+      <AudioControls />
       {conn !== 'live' && <div className="tv-conn"><ConnBadge conn={conn} /></div>}
       <div key={screen} className="screen-in">
         {screen === 'welcome' && <Welcome s={s} />}

@@ -112,3 +112,10 @@ input,select,textarea{background:#10152a;border:1px solid var(--line);border-rad
 fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 .winner-banner,.answer-banner{flex:none}
 .buzzer:disabled{opacity:1}.buzzer.wait,.buzzer.offline{opacity:.75}
+
+/* TV audio controls */
+.audio-controls { position: fixed; top: 10px; left: 10px; z-index: 20; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 6px 10px; border-radius: 12px; background: rgba(0,0,0,.55); font-size: 14px; max-width: 60vw; }
+.audio-controls .vol { display: flex; gap: 8px; align-items: center; }
+.audio-controls .btn { min-height: 40px; }
+.audio-status.error { color: #ff9b9b; }
+.audio-status.disabled { opacity: .8; }
