@@ -73,18 +73,39 @@ export function subscribeBuzzerTestDatabase(db: Database, sessionId: string, nex
   key(sessionId);
   let disposeAttempts: Unsubscribe | undefined;
   let generation = 0;
+  let epoch: string | null | undefined;
+  let active = false;
+  let loaded = false;
+  let confirmed: BuzzerTestSnapshot['confirmed'] = {};
+  let lastEmission: string | undefined;
+  const emit = () => {
+    // Silence means loading. An empty set is emitted only after Firebase has
+    // delivered the selected epoch (or the session has no test descriptor).
+    if (!loaded) return;
+    const snapshot: BuzzerTestSnapshot = { active, epoch: epoch ?? null, confirmed };
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === lastEmission) return;
+    lastEmission = serialized;
+    next(snapshot);
+  };
   const disposeSession = onValue(ref(db, `sessions/${sessionId}`), snapshot => {
-    const token = ++generation;
-    disposeAttempts?.(); disposeAttempts = undefined;
     const r = snapshot.val() as SessionRecord | null;
     const descriptor = r?.control.buzzerTest;
-    const active = !!r && isPreGame(r) && descriptor?.active === true;
-    const epoch = descriptor?.epoch ?? null;
-    next({ active, epoch, confirmed: {} });
-    if (!epoch) return;
+    active = !!r && isPreGame(r) && descriptor?.active === true;
+    const nextEpoch = descriptor?.epoch ?? null;
+    if (nextEpoch === epoch) { emit(); return; }
+    const token = ++generation;
+    disposeAttempts?.(); disposeAttempts = undefined;
+    epoch = nextEpoch;
+    loaded = epoch === null;
+    confirmed = {};
+    if (epoch === null) { emit(); return; }
     disposeAttempts = onValue(ref(db, `buzzerTests/${sessionId}/${key(epoch)}`), attempts => {
-      if (token === generation) next({ active, epoch, confirmed: attempts.val() ?? {} });
-    }, error);
+      if (token !== generation) return;
+      confirmed = attempts.val() ?? {};
+      loaded = true;
+      emit();
+    }, e => { if (token === generation) error(e); });
   }, error);
   return () => { ++generation; disposeSession(); disposeAttempts?.(); };
 }

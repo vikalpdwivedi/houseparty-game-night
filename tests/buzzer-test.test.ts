@@ -2,9 +2,9 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { initializeTestEnvironment, assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { get, ref, set, serverTimestamp, goOffline, goOnline } from 'firebase/database';
+import { get, ref, set, serverTimestamp, goOffline, goOnline, onValue } from 'firebase/database';
 import { fixture } from './fixture';
-import { applyBuzzerTest, commitTestBuzz, subscribeBuzzerTestDatabase } from '../src/game/buzzerTest';
+import { applyBuzzerTest, commitTestBuzz, subscribeBuzzerTestDatabase, type BuzzerTestSnapshot } from '../src/game/buzzerTest';
 import { applyStartRound, commitSessionChange } from '../src/game/session';
 let env: RulesTestEnvironment;
 const enabled = !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -86,4 +86,77 @@ test('test mode: queued old-epoch and stopped writes fail after reconnect; offli
   const host = env.authenticatedContext('host').database(); await get(ref(host, 'sessions/room'));
   await commitSessionChange(ref(host, 'sessions/room'), r => applyStartRound(r, 'r1'));
   goOnline(alice); await gameplay;
+});
+
+// Wait on actual emulator events; a short settling window also catches unwanted
+// duplicate/placeholder callbacks after each observed state transition.
+const settle = () => new Promise(resolve => setTimeout(resolve, 75));
+function observe(db: import('firebase/database').Database) {
+  const snapshots: BuzzerTestSnapshot[] = [];
+  const errors: Error[] = [];
+  const dispose = subscribeBuzzerTestDatabase(db, 'room', s => snapshots.push(s), e => errors.push(e));
+  const wait = async (predicate: (s: BuzzerTestSnapshot) => boolean) => {
+    const deadline = Date.now() + 5000;
+    while (!snapshots.some(predicate)) {
+      assert.deepEqual(errors, []);
+      if (Date.now() > deadline) assert.fail('Timed out waiting for subscription snapshot');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    await settle();
+  };
+  return { snapshots, errors, dispose, wait };
+}
+test('test subscription: fresh subscription emits stored confirmations without a loading placeholder', { skip: !enabled, timeout: 20000 }, async () => {
+  const { alice, change } = await seed(); await change('start', 'one');
+  await commitTestBuzz(alice, 'room', 'one', 'A', 'alice');
+  const watcher = observe(env.unauthenticatedContext().database());
+  try {
+    await watcher.wait(s => !!s.confirmed.A);
+    assert.equal(watcher.snapshots.length, 1);
+    assert.equal(watcher.snapshots[0].confirmed.A?.playerUid, 'alice');
+    assert.equal(watcher.snapshots[0].epoch, 'one');
+  } finally { watcher.dispose(); }
+});
+test('test subscription: unrelated session updates and stop retain confirmations without repeats', { skip: !enabled, timeout: 20000 }, async () => {
+  const { host, alice, change } = await seed(); await change('start', 'one');
+  await commitTestBuzz(alice, 'room', 'one', 'A', 'alice');
+  const watcher = observe(env.unauthenticatedContext().database());
+  try {
+    await watcher.wait(s => !!s.confirmed.A);
+    await commitSessionChange(ref(host, 'sessions/room'), r => { r.state.teams.A.name = 'Renamed'; });
+    await settle();
+    assert.equal(watcher.snapshots.length, 1);
+    await change('stop'); await watcher.wait(s => !s.active);
+    assert.equal(watcher.snapshots.length, 2);
+    assert.deepEqual(watcher.snapshots[1].confirmed, watcher.snapshots[0].confirmed);
+    assert.equal(watcher.snapshots[1].epoch, 'one');
+  } finally { watcher.dispose(); }
+});
+test('test subscription: reset loads only selected epoch; reconnect preserves or recovers confirmations', { skip: !enabled, timeout: 20000 }, async () => {
+  const { alice, bob, change } = await seed(); await change('start', 'one');
+  await commitTestBuzz(alice, 'room', 'one', 'A', 'alice');
+  // Pre-existing data makes a synthetic empty reset snapshot detectable.
+  await env.withSecurityRulesDisabled(async c => set(ref(c.database(), 'buzzerTests/room/two/B'), { epoch: 'two', teamId: 'B', playerUid: 'bob', committedAt: 1 }));
+  const db = env.unauthenticatedContext().database();
+  const watcher = observe(db);
+  try {
+    await watcher.wait(s => s.epoch === 'one');
+    await change('reset', 'two'); await watcher.wait(s => s.epoch === 'two');
+    assert.equal(watcher.snapshots.length, 2);
+    assert.deepEqual(Object.keys(watcher.snapshots[1].confirmed), ['B']);
+    await change('reset', 'three'); await watcher.wait(s => s.epoch === 'three');
+    assert.deepEqual(watcher.snapshots[2].confirmed, {});
+    goOffline(db); await settle(); goOnline(db);
+    await new Promise<void>((resolve, reject) => {
+      const off = onValue(ref(db, '.info/connected'), s => { if (s.val()) { off(); resolve(); } }, reject);
+    });
+    await settle(); assert.equal(watcher.snapshots.length, 3);
+    goOffline(db); await settle();
+    await commitTestBuzz(bob, 'room', 'three', 'B', 'bob');
+    goOnline(db); await watcher.wait(s => s.epoch === 'three' && !!s.confirmed.B);
+    assert.equal(watcher.snapshots.length, 4);
+    assert.equal(watcher.snapshots[3].confirmed.A, undefined);
+    assert.equal(watcher.snapshots[3].confirmed.B?.epoch, 'three');
+    assert.deepEqual(watcher.errors, []);
+  } finally { goOnline(db); watcher.dispose(); }
 });
