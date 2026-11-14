@@ -173,3 +173,12 @@ fieldset.plain{border:0;padding:0;margin:0;min-width:0}
 .chip.team-A{background:var(--A);color:#190812}.chip.team-B{background:var(--B);color:#031a24}
 .winner-portraits{display:flex;gap:3vw}
 .result-row .host-strip{flex:none}
+
+/* room code must fit its panel at any length */
+.join-panel{container-type:inline-size;min-width:0;overflow:hidden}
+.join-code{font-size:clamp(1.3rem,min(11cqi,7vh),4.5rem);letter-spacing:.06em;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.join-url{max-width:100%}
+/* landing: full, uncropped welcome image above the form (never behind it) */
+.landing{gap:2vh;padding-top:3vh;padding-bottom:3vh;justify-content:flex-start}
+.landing-bg{display:block;width:min(100%,calc(44vh*16/9));aspect-ratio:16/9;object-fit:contain;border-radius:20px;box-shadow:0 10px 40px #000a;border:3px solid var(--line);background:#161b33}
+.landing h1{font-size:clamp(1.8rem,min(5vw,6vh),3.4rem)}
