@@ -9,6 +9,33 @@ let env: RulesTestEnvironment;
 const enabled=!!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
 before(async()=>{if(!enabled)return;env=await initializeTestEnvironment({projectId:'demo-houseparty',database:{rules:await readFile('database.rules.json','utf8')}});});
 after(async()=>{if(env)await env.cleanup();});
+test('emulator: malformed claims, exclusive eligibility and late transactions are rejected', {skip:!enabled}, async()=>{
+ await env.clearDatabase();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const r=fixture();delete r.buzzers;
+  r.state.players={alice:{uid:'alice',displayName:'Dummy Alice',teamId:'A',joinedAt:1},bob:{uid:'bob',displayName:'Dummy Bob',teamId:'B',joinedAt:1}};
+  r.state.publicQuestion!.eligibleTeams=['A'];
+  await set(ref(ctx.database()),{hostAllowlist:{host:true},sessions:{claims:r}});
+ });
+ const alice=env.authenticatedContext('alice').database(),bob=env.authenticatedContext('bob').database(),host=env.authenticatedContext('host').database();
+ const target=ref(alice,'sessions/claims/buzzers/q1/winner');
+ const valid=()=>({questionInstanceId:'q1',playerUid:'alice',teamId:'A',committedAt:serverTimestamp()});
+ for(const invalid of [
+  {...valid(),playerUid:'bob'}, {...valid(),questionInstanceId:'other'},
+  {...valid(),committedAt:1}, {...valid(),extra:'not-allowed'},
+  {questionInstanceId:'q1',playerUid:'alice',teamId:'A'},
+ ]) await assertFails(set(target,invalid));
+ await assertFails(set(ref(bob,'sessions/claims/buzzers/q1/winner'),{...valid(),playerUid:'bob',teamId:'B'}));
+ await assertFails(set(ref(alice,'privateQuestions/claims/dummy'),{answer:'dummy'}));
+ await assertFails(set(ref(alice,'sessions/claims/control/attemptedTeams'),{}));
+ await assertFails(set(ref(alice,'sessions/claims/state/scoreEvents/injected'),{delta:999}));
+ await assertSucceeds(runTransaction(target,v=>v===null?valid():undefined,{applyLocally:false}));
+ const late=await runTransaction(target,v=>v===null?valid():undefined,{applyLocally:false});
+ assert.equal(late.committed,false);
+ await set(ref(host,'sessions/claims/state/currentQuestionInstanceId'),'q2');
+ await assertFails(runTransaction(ref(alice,'sessions/claims/buzzers/q-stale/winner'),()=>({...valid(),questionInstanceId:'q-stale'}),{applyLocally:false}));
+ assert.equal((await get(ref(host,'sessions/claims/buzzers/q-stale'))).exists(),false);
+});
 test('emulator: permissions, race, stale attempts, scoring and refresh', {skip:!enabled}, async()=>{
  await env.clearDatabase();
  await env.withSecurityRulesDisabled(async ctx=>{
